@@ -381,7 +381,7 @@
       </div>
       <div class="how">
         ${t().how.map((h, k) => `<div class="how-card fadeUp" style="animation-delay:${.08 + k * .1}s">
-          <div class="how-ico bob" style="animation-delay:${k * .3}s">${[I.search, I.check, I.med][k]}</div>
+          <div class="how-num bob" style="animation-delay:${k * .3}s" aria-hidden="true">${arDigits(k + 1)}</div>
           <h3>${esc(h[0])}</h3><p>${esc(h[1])}</p></div>`).join("")}
       </div>
       <div class="trust">${t().trust.map((x) => `<span>${I.check}${esc(x)}</span>`).join("")}</div>

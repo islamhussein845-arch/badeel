@@ -124,6 +124,7 @@ a { color:var(--primary); }
 .how-card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:22px; box-shadow:var(--shadow); transition:.2s; }
 .how-card:hover { transform:translateY(-4px); box-shadow:var(--shadow-lg); }
 .how-ico { width:46px; height:46px; border-radius:12px; background:var(--primary-soft); display:grid; place-items:center; margin-bottom:14px; color:var(--primary); }
+.how-num { font-size:52px; font-weight:800; line-height:1; color:var(--primary); letter-spacing:-.02em; margin-bottom:10px; }
 .how-card h3 { font-size:16px; font-weight:600; margin-bottom:6px; }
 .how-card p { font-size:14px; color:var(--muted); }
 .trust { margin-top:28px; background:var(--surface-2); border-radius:16px; padding:16px 20px;
