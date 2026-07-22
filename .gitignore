@@ -1,0 +1,13 @@
+# Dependencies
+node_modules/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+
+# Regenerable pipeline intermediate (rebuild: node scripts/02-enrich.js)
+data/enriched.json
+
+# Local tooling
+.claude/launch.json

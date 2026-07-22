@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Cairo:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  :root {
+    --bg:#f6f8f7; --surface:#ffffff; --surface-2:#eef2f0; --text:#16211d; --muted:#566661;
+    --border:#e3e8e5; --primary:#0e7c6b; --primary-strong:#0a5d50; --primary-soft:#e0f1ed; --on-primary:#ffffff;
+    --green:#157f45; --green-soft:#e2f3e8; --green-border:#bfe3ca;
+    --amber:#8f5d0f; --amber-strong:#734b0d; --amber-soft:#fbf0d9; --amber-border:#ecd6a6;
+    --danger:#b23a30; --danger-soft:#f7e6e4;
+    --shadow:0 1px 2px rgba(16,32,28,.04), 0 6px 20px rgba(16,32,28,.06);
+    --shadow-lg:0 8px 40px rgba(16,32,28,.12);
+  }
+  [data-theme="dark"] {
+    --bg:#0e1512; --surface:#15201c; --surface-2:#1c2925; --text:#e9f1ee; --muted:#9fb2ab;
+    --border:#263631; --primary:#37bda6; --primary-strong:#63d2c0; --primary-soft:#10302a; --on-primary:#06231e;
+    --green:#57c67f; --green-soft:#12301f; --green-border:#1f4a30;
+    --amber:#e2ab52; --amber-strong:#f0c47a; --amber-soft:#2c2412; --amber-border:#4a3c1c;
+    --danger:#ec8079; --danger-soft:#2f1a18;
+    --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+    --shadow-lg:0 10px 44px rgba(0,0,0,.5);
+  }
+  a { color: var(--primary); text-decoration: none; }
+  a:hover { color: var(--primary-strong); text-decoration: underline; }
+  button { font-family: inherit; cursor: pointer; }
+  input, textarea, select { font-family: inherit; }
+  ::placeholder { color: var(--muted); opacity: .8; }
+  :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
+  @keyframes fadeUp { from { opacity:0; transform: translateY(10px); } to { opacity:1; transform:none; } }
+  @keyframes floatA { 0%,100% { transform: translateY(0) rotate(var(--rot,0deg)); } 50% { transform: translateY(-16px) rotate(var(--rot,0deg)); } }
+  @keyframes floatB { 0%,100% { transform: translateY(0) rotate(var(--rot,0deg)); } 50% { transform: translateY(12px) rotate(var(--rot,0deg)); } }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  @keyframes popIn { 0% { opacity:0; transform: scale(.8); } 60% { transform: scale(1.05); } 100% { opacity:1; transform: scale(1); } }
+  @keyframes drawIn { from { stroke-dashoffset:36; } to { stroke-dashoffset:0; } }
+  @keyframes glowPulse { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 45%, transparent); } 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--green) 0%, transparent); } }
+  @keyframes spinSlow { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</helmet>
+<div data-theme="{{ theme }}" dir="{{ dir }}" lang="{{ lang }}" style="min-height:100vh;background:var(--bg);color:var(--text);font-family:'Inter','Cairo',system-ui,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased;">
+
+  <header style="position:sticky;top:0;z-index:50;background:color-mix(in srgb, var(--surface) 88%, transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border);">
+    <div style="max-width:1080px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+      <button onClick="{{ goSearch }}" aria-label="Badeel home" style="display:flex;align-items:center;gap:10px;background:none;border:none;padding:4px;margin-inline-start:-4px;">
+        <span aria-hidden="true" style="display:inline-flex;width:34px;height:34px;border-radius:9px;background:var(--primary-soft);align-items:center;justify-content:center;transition:transform .25s ease;" style-hover="transform:rotate(-6deg) scale(1.08)">
+          <svg width="22" height="22" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M8 11 H24" stroke="var(--primary)" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M9 11 Q16 18.5 23 11" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+            <path d="M16 18.5 V24.5" stroke="var(--primary)" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M11 26 H21" stroke="var(--primary)" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M19 13 C 23.5 9.5 13.5 7.5 18 3.6" stroke="var(--primary-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+            <circle cx="18" cy="3.6" r="1.4" fill="var(--primary-strong)"></circle>
+          </svg>
+        </span>
+        <span style="font-weight:700;font-size:19px;letter-spacing:-.01em;color:var(--text);">{{ brand }}</span>
+      </button>
+
+      <nav aria-label="Primary" style="display:flex;align-items:center;gap:4px;margin-inline-start:8px;flex-wrap:wrap;">
+        <button onClick="{{ goSearch }}" style="{{ navSearchStyle }}">{{ navSearch }}</button>
+        <button onClick="{{ goAbout }}" style="{{ navAboutStyle }}">{{ navAbout }}</button>
+        <button onClick="{{ goReport }}" style="{{ navReportStyle }}">{{ navReport }}</button>
+      </nav>
+
+      <div style="margin-inline-start:auto;display:flex;align-items:center;gap:8px;">
+        <div role="group" aria-label="Language" style="display:flex;border:1px solid var(--border);border-radius:999px;overflow:hidden;background:var(--surface);">
+          <button onClick="{{ setEn }}" aria-pressed="{{ isEn }}" style="{{ enBtnStyle }}">EN</button>
+          <button onClick="{{ setAr }}" aria-pressed="{{ isAr }}" style="{{ arBtnStyle }}">ع</button>
+        </div>
+        <button onClick="{{ toggleTheme }}" aria-label="{{ themeToggleLabel }}" style="display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-size:13px;font-weight:600;">
+          <span aria-hidden="true" style="width:13px;height:13px;border-radius:50%;background:var(--primary);box-shadow:inset -4px -4px 0 0 color-mix(in srgb, var(--bg) 70%, transparent);"></span>
+          {{ themeLabel }}
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main style="animation:fadeUp .35s ease both;">
+
+    <!-- ================= SEARCH / LANDING ================= -->
+    <sc-if value="{{ isSearch }}" hint-placeholder-val="{{ true }}">
+    <section style="max-width:760px;margin:0 auto;padding:clamp(40px,8vw,88px) 20px 40px;">
+      <div style="position:relative;">
+        <div aria-hidden="true" style="position:absolute;inset:-56px -8px -8px;overflow:hidden;pointer-events:none;z-index:0;">
+          <span style="position:absolute;top:8%;left:4%;--rot:-18deg;width:86px;height:30px;border-radius:15px;background:var(--primary-soft);opacity:.75;animation:floatA 7s ease-in-out infinite;"></span>
+          <span style="position:absolute;top:2%;right:6%;--rot:22deg;width:64px;height:24px;border-radius:12px;background:var(--green-soft);opacity:.8;animation:floatB 9s ease-in-out infinite;"></span>
+          <span style="position:absolute;top:46%;left:1%;width:38px;height:38px;border-radius:50%;border:2.5px solid var(--primary);opacity:.35;animation:floatB 8s ease-in-out infinite;"></span>
+          <span style="position:absolute;top:62%;right:3%;--rot:-12deg;width:70px;height:26px;border-radius:13px;background:var(--primary-soft);opacity:.55;animation:floatA 10s ease-in-out infinite;"></span>
+          <span style="position:absolute;top:20%;right:22%;width:12px;height:12px;border-radius:50%;background:var(--primary);opacity:.4;animation:floatA 6s ease-in-out infinite;"></span>
+          <span style="position:absolute;top:70%;left:24%;width:9px;height:9px;border-radius:50%;background:var(--green);opacity:.5;animation:floatB 7.5s ease-in-out infinite;"></span>
+        </div>
+        <div style="text-align:center;position:relative;z-index:1;">
+          <span style="display:inline-block;font-size:13px;font-weight:600;color:var(--primary);background:var(--primary-soft);padding:6px 14px;border-radius:999px;margin-bottom:22px;animation:fadeUp .5s ease both;">{{ tagline }}</span>
+          <h1 style="font-size:clamp(30px,6vw,50px);line-height:1.08;font-weight:700;letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance;animation:fadeUp .5s ease .06s both;">{{ heroTitle }}</h1>
+          <p style="font-size:clamp(16px,2.4vw,19px);color:var(--muted);max-width:540px;margin:0 auto 32px;text-wrap:pretty;animation:fadeUp .5s ease .12s both;">{{ heroSub }}</p>
+        </div>
+      </div>
+
+      <div style="position:relative;max-width:600px;margin:0 auto;">
+        <div style="position:relative;display:flex;align-items:center;background:var(--surface);border:1.5px solid var(--border);border-radius:16px;box-shadow:var(--shadow-lg);overflow:hidden;">
+          <span aria-hidden="true" style="position:absolute;inset-inline-start:18px;display:flex;color:var(--muted);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg>
+          </span>
+          <input type="search" role="combobox" aria-expanded="{{ showSuggestList }}" aria-controls="bd-suggest" aria-label="{{ searchAria }}" placeholder="{{ searchPlaceholder }}" value="{{ query }}" onInput="{{ onQuery }}" onFocus="{{ onSearchFocus }}" onBlur="{{ onSearchBlur }}" onKeyDown="{{ onSearchKey }}" style="flex:1;border:none;background:none;color:var(--text);font-size:17px;padding-block:20px;padding-inline-start:52px;padding-inline-end:18px;outline:none;">
+          <button onClick="{{ submitSearch }}" style="margin:8px;padding:13px 22px;border:none;border-radius:11px;background:var(--primary);color:var(--on-primary);font-size:15px;font-weight:600;flex-shrink:0;">{{ searchBtn }}</button>
+        </div>
+
+        <sc-if value="{{ showSuggestList }}" hint-placeholder-val="{{ false }}">
+        <ul id="bd-suggest" role="listbox" style="list-style:none;margin:8px 0 0;padding:6px;position:absolute;inset-inline:0;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow-lg);z-index:20;">
+          <sc-for list="{{ suggestions }}" as="s" hint-placeholder-count="2">
+            <li role="option" onMouseDown="{{ s.onPick }}" tabindex="0" onKeyDown="{{ s.onKey }}" style="padding:12px 14px;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;gap:2px;" style-hover="background:var(--surface-2)">
+              <span style="font-weight:600;font-size:15px;">{{ s.label }}</span>
+              <span style="font-size:13px;color:var(--muted);">{{ s.sub }}</span>
+            </li>
+          </sc-for>
+        </ul>
+        </sc-if>
+      </div>
+
+      <p style="text-align:center;font-size:14px;color:var(--muted);margin:18px 0 0;">
+        {{ trySample }} <button onClick="{{ tryAugmentin }}" style="background:none;border:none;color:var(--primary);font-weight:600;font-size:14px;padding:0;text-decoration:underline;">Augmentin 1 GM</button>
+      </p>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:64px;">
+        <sc-for list="{{ steps }}" as="st" hint-placeholder-count="3">
+          <div style="{{ st.cardStyle }}" style-hover="transform:translateY(-4px);box-shadow:var(--shadow-lg)">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+              <span aria-hidden="true" style="{{ st.iconStyle }}">
+                <sc-if value="{{ st.isSearch }}" hint-placeholder-val="{{ true }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg></sc-if>
+                <sc-if value="{{ st.isEqual }}" hint-placeholder-val="{{ false }}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><rect x="4" y="8" width="16" height="3.4" rx="1.7" fill="currentColor"><animate attributeName="x" values="4;6;4" dur="3.2s" repeatCount="indefinite"></animate></rect><rect x="4" y="12.8" width="16" height="3.4" rx="1.7" fill="currentColor"><animate attributeName="x" values="4;2;4" dur="3.2s" repeatCount="indefinite"></animate></rect></svg></sc-if>
+                <sc-if value="{{ st.isCheck }}" hint-placeholder-val="{{ false }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" style="stroke-dasharray:36;animation:drawIn .7s ease .35s both;"></path></svg></sc-if>
+              </span>
+            </div>
+            <h3 style="font-size:16px;font-weight:600;margin:0 0 6px;">{{ st.title }}</h3>
+            <p style="font-size:14px;color:var(--muted);margin:0;text-wrap:pretty;">{{ st.body }}</p>
+          </div>
+        </sc-for>
+      </div>
+
+      <div style="margin-top:24px;background:var(--surface-2);border:1px solid var(--border);border-radius:16px;padding:18px 22px;display:flex;flex-wrap:wrap;gap:14px 28px;justify-content:center;">
+        <sc-for list="{{ trust }}" as="tr" hint-placeholder-count="4">
+          <span style="display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);font-weight:500;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+            {{ tr }}
+          </span>
+        </sc-for>
+      </div>
+    </section>
+    </sc-if>
+
+    <!-- ================= DETAIL / EQUIVALENTS ================= -->
+    <sc-if value="{{ isDetail }}" hint-placeholder-val="{{ false }}">
+    <section style="max-width:900px;margin:0 auto;padding:26px 20px 40px;">
+      <button onClick="{{ goSearch }}" style="display:inline-flex;align-items:center;gap:6px;background:none;border:none;color:var(--muted);font-size:14px;font-weight:500;padding:6px 0;margin-bottom:12px;">
+        <span aria-hidden="true" style="font-size:16px;transform:{{ backArrowFlip }};display:inline-block;">←</span> {{ backToSearch }}
+      </button>
+      <p style="font-size:14px;color:var(--muted);margin:0 0 6px;">{{ resultsFor }}</p>
+
+      <!-- A. Searched anchor card -->
+      <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:18px;padding:22px;box-shadow:var(--shadow);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">
+          <div>
+            <h1 style="font-size:clamp(22px,4vw,28px);font-weight:700;letter-spacing:-.01em;margin:0 0 4px;">{{ searched.trade }}</h1>
+            <p style="font-size:15px;color:var(--muted);margin:0;">{{ searched.actives }}</p>
+          </div>
+          <span style="{{ searched.badgeStyle }}">{{ searched.badge }}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin-top:20px;">
+          <div><div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px;">{{ lblStrength }}</div><div style="font-weight:600;">{{ searched.strength }}</div></div>
+          <div><div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px;">{{ lblForm }}</div><div style="font-weight:600;">{{ searched.form }}</div></div>
+          <div><div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px;">{{ lblManufacturer }}</div><div style="font-weight:600;">{{ searched.mfr }}</div></div>
+          <div><div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px;">{{ lblPackPrice }}</div><div style="font-weight:700;font-size:18px;color:var(--text);">{{ searched.packStr }}</div></div>
+          <div><div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px;">{{ lblPerTab }}</div><div style="font-weight:500;color:var(--muted);">{{ searched.perTabStr }}</div></div>
+        </div>
+        <sc-if value="{{ searched.imported }}" hint-placeholder-val="{{ false }}">
+          <p style="margin:18px 0 0;padding:12px 14px;background:var(--primary-soft);border-radius:11px;font-size:14px;color:var(--primary-strong);font-weight:500;">{{ importedNote }}</p>
+        </sc-if>
+      </div>
+
+      <!-- B. Exact equivalents -->
+      <div style="margin-top:34px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span aria-hidden="true" style="display:inline-flex;width:30px;height:30px;border-radius:50%;background:var(--green-soft);align-items:center;justify-content:center;flex-shrink:0;">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" style="stroke-dasharray:36;animation:drawIn .7s ease .2s both;"></path></svg>
+          </span>
+          <h2 style="font-size:22px;font-weight:700;margin:0;letter-spacing:-.01em;">{{ exactHeader }}</h2>
+        </div>
+        <p style="font-size:14.5px;color:var(--muted);margin:8px 0 0;text-wrap:pretty;">{{ exactSub }}</p>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px;">
+          <label style="display:inline-flex;align-items:center;gap:9px;font-size:13px;font-weight:600;color:var(--text);">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M7 12h10M11 18h2"></path></svg>
+            <span>{{ sortByLabel }}</span>
+            <select value="{{ sortDir }}" onChange="{{ onSortChange }}" aria-label="{{ sortByLabel }}" style="padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font-size:13px;font-weight:600;outline:none;cursor:pointer;">
+              <option value="asc">{{ sortAsc }}</option>
+              <option value="desc">{{ sortDesc }}</option>
+            </select>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;font-weight:500;user-select:none;">
+            {{ prioritizeLabel }}
+            <button role="switch" aria-checked="{{ prioritizeEg }}" onClick="{{ togglePrioritize }}" style="{{ switchTrackStyle }}">
+              <span style="{{ switchThumbStyle }}"></span>
+            </button>
+          </label>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:14px;margin-top:16px;">
+          <sc-for list="{{ equivView }}" as="m" hint-placeholder-count="4">
+            <article style="{{ m.cardStyle }}" style-hover="transform:translateY(-3px);box-shadow:var(--shadow-lg)">
+              <sc-if value="{{ m.cheapest }}" hint-placeholder-val="{{ false }}">
+                <span style="position:absolute;top:-11px;inset-inline-start:20px;background:var(--green);color:#fff;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:4px 11px;border-radius:999px;animation:glowPulse 2.6s ease-in-out infinite;">{{ cheapestBadge }}</span>
+              </sc-if>
+              <div style="display:flex;gap:16px;flex:1;min-width:220px;">
+                <div style="flex-shrink:0;width:76px;height:76px;border-radius:14px;overflow:hidden;">
+                  <sc-if value="{{ m.hasImg }}" hint-placeholder-val="{{ false }}">
+                    <img src="{{ m.img }}" alt="{{ m.trade }} pack" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block;">
+                  </sc-if>
+                  <sc-if value="{{ m.noImg }}" hint-placeholder-val="{{ true }}">
+                    <span aria-hidden="true" style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;background:var(--green-soft);border:1px solid var(--green-border);color:var(--green);">
+                      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7" width="17" height="12" rx="2.5"></rect><path d="M3.5 11h17"></path><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"></path><path d="M12 13.5v3M10.5 15h3"></path></svg>
+                    </span>
+                  </sc-if>
+                </div>
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <h3 style="font-size:18px;font-weight:700;margin:0;">{{ m.trade }}</h3>
+                  <sc-if value="{{ m.egyptian }}" hint-placeholder-val="{{ false }}">
+                    <span style="font-size:12px;font-weight:600;color:var(--green);background:var(--green-soft);border:1px solid var(--green-border);padding:3px 9px;border-radius:999px;">{{ egyptianBadge }}</span>
+                  </sc-if>
+                </div>
+                <p style="display:flex;align-items:center;gap:7px;font-size:14px;color:var(--muted);margin:3px 0 12px;"><span aria-hidden="true" style="{{ m.mfrDotStyle }}">{{ m.mfrInitial }}</span>{{ m.mfr }}</p>
+                <div style="display:flex;flex-wrap:wrap;gap:7px;">
+                  <span style="font-size:12.5px;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);padding:4px 10px;border-radius:8px;">{{ m.active }}</span>
+                  <span style="font-size:12.5px;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);padding:4px 10px;border-radius:8px;">{{ m.strength }}</span>
+                  <span style="font-size:12.5px;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);padding:4px 10px;border-radius:8px;">{{ m.form }}</span>
+                </div>
+                <sc-if value="{{ m.unavailable }}" hint-placeholder-val="{{ false }}">
+                  <p style="margin:12px 0 0;font-size:13.5px;font-weight:600;color:var(--muted);">{{ unavailableLabel }}</p>
+                </sc-if>
+              </div>
+              </div>
+              <div style="text-align:end;flex-shrink:0;min-width:140px;">
+                <div style="font-size: 28px; font-weight: 800; color: {{ m.priceColor }}">{{ m.packPriceStr }}</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:3px;">{{ m.packUnit }}</div>
+                <div style="font-size:13px;color:var(--muted);margin-top:8px;">{{ m.perTabLine }}</div>
+                <sc-if value="{{ m.available }}" hint-placeholder-val="{{ true }}">
+                  <span style="display:inline-block;margin-top:10px;font-size:12.5px;font-weight:700;color:var(--green);background:var(--green-soft);border:1px solid var(--green-border);padding:5px 11px;border-radius:999px;animation:popIn .5s ease .15s both;">{{ m.saveStr }}</span>
+                </sc-if>
+              </div>
+            </article>
+          </sc-for>
+        </div>
+      </div>
+
+      <!-- C. Related / same class -->
+      <div style="margin-top:38px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span aria-hidden="true" style="display:inline-flex;width:30px;height:30px;border-radius:50%;background:var(--amber-soft);align-items:center;justify-content:center;flex-shrink:0;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3Z"></path><path d="M12 10v4M12 17.5v.5"></path></svg>
+          </span>
+          <h2 style="font-size:20px;font-weight:700;margin:0;letter-spacing:-.01em;color:var(--muted);">{{ relatedHeader }}</h2>
+        </div>
+        <p style="margin:12px 0 16px;padding:14px 16px;background:var(--amber-soft);border:1px solid var(--amber-border);border-radius:12px;font-size:14px;color:var(--amber-strong);font-weight:500;text-wrap:pretty;">{{ relatedNote }}</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;opacity:.9;">
+          <sc-for list="{{ sameClass }}" as="c" hint-placeholder-count="3">
+            <div style="background:var(--surface);border:1px dashed var(--border);border-radius:14px;padding:16px;transition:transform .2s ease, border-color .2s ease;" style-hover="transform:translateY(-3px);border-color:var(--amber-border)">
+              <h3 style="font-size:15.5px;font-weight:600;margin:0 0 4px;">{{ c.name }}</h3>
+              <p style="font-size:13.5px;color:var(--muted);margin:0;text-wrap:pretty;">{{ c.note }}</p>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+
+      <!-- D. Safety footer -->
+      <div style="margin-top:36px;background:var(--surface-2);border:1px solid var(--border);border-radius:16px;padding:20px;">
+        <p style="font-size:14.5px;font-weight:500;margin:0 0 12px;text-wrap:pretty;">{{ safetyText }}</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;font-size:13.5px;color:var(--muted);">
+          <button onClick="{{ goReport }}" style="background:none;border:none;color:var(--primary);font-weight:600;font-size:13.5px;padding:0;text-decoration:underline;">{{ navReport }}</button>
+          <span>{{ pricesUpdated }}</span>
+        </div>
+      </div>
+    </section>
+    </sc-if>
+
+    <!-- ================= EMPTY STATE ================= -->
+    <sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
+    <section style="max-width:620px;margin:0 auto;padding:48px 20px 40px;text-align:center;">
+      <span aria-hidden="true" style="display:inline-flex;width:64px;height:64px;border-radius:50%;background:var(--surface-2);border:1px solid var(--border);align-items:center;justify-content:center;color:var(--muted);margin-bottom:22px;">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg>
+      </span>
+      <h1 style="font-size:26px;font-weight:700;margin:0 0 10px;">{{ emptyTitle }}</h1>
+      <p style="font-size:16px;color:var(--muted);margin:0 auto 28px;max-width:440px;text-wrap:pretty;">{{ emptyBody }}</p>
+
+      <div style="position:relative;max-width:460px;margin:0 auto 30px;display:flex;align-items:center;background:var(--surface);border:1.5px solid var(--border);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;">
+        <input type="search" aria-label="{{ searchAria }}" placeholder="{{ searchPlaceholder }}" value="{{ query }}" onInput="{{ onQuery }}" onKeyDown="{{ onSearchKey }}" style="flex:1;border:none;background:none;color:var(--text);font-size:16px;padding:15px 18px;outline:none;">
+        <button onClick="{{ submitSearch }}" style="margin:6px;padding:11px 18px;border:none;border-radius:9px;background:var(--primary);color:var(--on-primary);font-weight:600;">{{ searchBtn }}</button>
+      </div>
+
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:22px;text-align:start;box-shadow:var(--shadow);">
+        <h2 style="font-size:16px;font-weight:600;margin:0 0 12px;">{{ tipsTitle }}</h2>
+        <ul style="margin:0;padding-inline-start:20px;color:var(--muted);font-size:14.5px;display:flex;flex-direction:column;gap:8px;">
+          <sc-for list="{{ tips }}" as="tip" hint-placeholder-count="3">
+            <li style="text-wrap:pretty;">{{ tip }}</li>
+          </sc-for>
+        </ul>
+      </div>
+
+      <p style="margin-top:24px;font-size:14.5px;color:var(--muted);">
+        {{ missingPrompt }} <button onClick="{{ goReport }}" style="background:none;border:none;color:var(--primary);font-weight:600;font-size:14.5px;padding:0;text-decoration:underline;">{{ reportMissing }}</button>
+      </p>
+
+      <div style="margin-top:32px;background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:16px;font-size:13.5px;color:var(--muted);text-wrap:pretty;">{{ safetyText }}</div>
+    </section>
+    </sc-if>
+
+    <!-- ================= ABOUT & SAFETY ================= -->
+    <sc-if value="{{ isAbout }}" hint-placeholder-val="{{ false }}">
+    <section style="max-width:720px;margin:0 auto;padding:44px 20px 48px;">
+      <h1 style="font-size:clamp(28px,5vw,38px);font-weight:700;letter-spacing:-.02em;margin:0 0 10px;">{{ aboutTitle }}</h1>
+      <p style="font-size:17px;color:var(--muted);margin:0 0 34px;text-wrap:pretty;">{{ aboutIntro }}</p>
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <sc-for list="{{ aboutSections }}" as="sec" hint-placeholder-count="4">
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:22px;box-shadow:var(--shadow);">
+            <h2 style="font-size:18px;font-weight:600;margin:0 0 8px;">{{ sec.title }}</h2>
+            <p style="font-size:15px;color:var(--muted);margin:0;text-wrap:pretty;">{{ sec.body }}</p>
+          </div>
+        </sc-for>
+      </div>
+      <div style="margin-top:20px;background:var(--amber-soft);border:1px solid var(--amber-border);border-radius:16px;padding:20px;">
+        <p style="font-size:14.5px;color:var(--amber-strong);font-weight:500;margin:0;text-wrap:pretty;">{{ disclaimerText }}</p>
+      </div>
+    </section>
+    </sc-if>
+
+    <!-- ================= REPORT AN ERROR ================= -->
+    <sc-if value="{{ isReport }}" hint-placeholder-val="{{ false }}">
+    <section style="max-width:560px;margin:0 auto;padding:44px 20px 48px;">
+      <sc-if value="{{ reportSubmitted }}" hint-placeholder-val="{{ false }}">
+        <div style="text-align:center;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:40px 24px;box-shadow:var(--shadow);">
+          <span aria-hidden="true" style="display:inline-flex;width:56px;height:56px;border-radius:50%;background:var(--green-soft);align-items:center;justify-content:center;margin-bottom:18px;">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+          </span>
+          <h1 style="font-size:24px;font-weight:700;margin:0 0 8px;">{{ thanksTitle }}</h1>
+          <p style="font-size:15.5px;color:var(--muted);margin:0 auto 22px;max-width:360px;text-wrap:pretty;">{{ thanksBody }}</p>
+          <button onClick="{{ resetReport }}" style="padding:12px 22px;border:1px solid var(--border);border-radius:11px;background:var(--surface-2);color:var(--text);font-weight:600;">{{ submitAnother }}</button>
+        </div>
+      </sc-if>
+      <sc-if value="{{ reportOpen }}" hint-placeholder-val="{{ true }}">
+        <h1 style="font-size:clamp(26px,5vw,34px);font-weight:700;letter-spacing:-.02em;margin:0 0 10px;">{{ reportTitle }}</h1>
+        <p style="font-size:16px;color:var(--muted);margin:0 0 28px;text-wrap:pretty;">{{ reportIntro }}</p>
+        <form onSubmit="{{ submitReport }}" style="display:flex;flex-direction:column;gap:18px;">
+          <label style="display:flex;flex-direction:column;gap:7px;">
+            <span style="font-size:14px;font-weight:600;">{{ fMedLabel }}</span>
+            <input type="text" required="" value="{{ rMed }}" onInput="{{ onRMed }}" placeholder="{{ fMedPlaceholder }}" style="padding:13px 15px;border:1.5px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);font-size:15px;outline:none;">
+          </label>
+          <label style="display:flex;flex-direction:column;gap:7px;">
+            <span style="font-size:14px;font-weight:600;">{{ fIssueLabel }}</span>
+            <select value="{{ rIssue }}" onChange="{{ onRIssue }}" style="padding:13px 15px;border:1.5px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);font-size:15px;outline:none;">
+              <sc-for list="{{ issueOptions }}" as="opt" hint-placeholder-count="4">
+                <option value="{{ opt }}">{{ opt }}</option>
+              </sc-for>
+            </select>
+          </label>
+          <label style="display:flex;flex-direction:column;gap:7px;">
+            <span style="font-size:14px;font-weight:600;">{{ fDetailsLabel }}</span>
+            <textarea rows="4" value="{{ rDetails }}" onInput="{{ onRDetails }}" placeholder="{{ fDetailsPlaceholder }}" style="padding:13px 15px;border:1.5px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);font-size:15px;outline:none;resize:vertical;"></textarea>
+          </label>
+          <label style="display:flex;flex-direction:column;gap:7px;">
+            <span style="font-size:14px;font-weight:600;">{{ fEmailLabel }}</span>
+            <input type="email" value="{{ rEmail }}" onInput="{{ onREmail }}" placeholder="name@example.com" style="padding:13px 15px;border:1.5px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);font-size:15px;outline:none;">
+            <span style="font-size:12.5px;color:var(--muted);">{{ fEmailHelp }}</span>
+          </label>
+          <button type="submit" style="margin-top:4px;padding:15px;border:none;border-radius:12px;background:var(--primary);color:var(--on-primary);font-size:16px;font-weight:600;">{{ submitBtn }}</button>
+        </form>
+      </sc-if>
+    </section>
+    </sc-if>
+
+  </main>
+
+  <footer style="border-top:1px solid var(--border);margin-top:20px;">
+    <div style="max-width:1080px;margin:0 auto;padding:24px 20px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);">
+      <span style="display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--text);">
+        <svg width="18" height="18" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M8 11 H24" stroke="var(--primary)" stroke-width="2" stroke-linecap="round"></path><path d="M9 11 Q16 18.5 23 11" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M16 18.5 V24.5" stroke="var(--primary)" stroke-width="2" stroke-linecap="round"></path><path d="M11 26 H21" stroke="var(--primary)" stroke-width="2" stroke-linecap="round"></path><path d="M19 13 C 23.5 9.5 13.5 7.5 18 3.6" stroke="var(--primary-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="18" cy="3.6" r="1.4" fill="var(--primary-strong)"></circle></svg>
+        {{ brand }}
+      </span>
+      <span style="text-wrap:pretty;">{{ footerNote }}</span>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:&quot;100%&quot;,&quot;height&quot;:900},&quot;defaultTheme&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;light&quot;,&quot;dark&quot;],&quot;default&quot;:&quot;light&quot;,&quot;tsType&quot;:&quot;'light'|'dark'&quot;,&quot;section&quot;:&quot;Defaults&quot;},&quot;defaultLang&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;en&quot;,&quot;ar&quot;],&quot;default&quot;:&quot;ar&quot;,&quot;tsType&quot;:&quot;'en'|'ar'&quot;,&quot;section&quot;:&quot;Defaults&quot;}}">
+class Component extends DCLogic {
+  state = {
+    route: 'search',
+    lang: (this.props && this.props.defaultLang) || 'en',
+    theme: (this.props && this.props.defaultTheme) || 'light',
+    query: '',
+    showSuggest: false,
+    prioritizeEg: false,
+    sortDir: 'asc',
+    lastQuery: '',
+    reportSubmitted: false,
+    rMed: '', rIssue: '', rDetails: '', rEmail: '',
+  };
+
+  T = {
+    en: {
+      navSearch: 'Search', navAbout: 'About & Safety', navReport: 'Report an error',
+      themeLabelLight: 'Light', themeLabelDark: 'Dark',
+      tagline: "Find your medicine's affordable Egyptian equivalent.",
+      heroTitle: 'The same medicine, made in Egypt — for less.',
+      heroSub: 'Search by brand name (e.g. Augmentin) or active ingredient (e.g. amoxicillin).',
+      searchPlaceholder: 'Search a medicine name or active ingredient…',
+      searchBtn: 'Search', searchAria: 'Search for a medicine',
+      trySample: 'Try:',
+      steps: [
+        { n: '1', title: 'Search your medicine', body: 'Type the brand name or active ingredient from your prescription.' },
+        { n: '2', title: 'Compare equivalents', body: 'See Egyptian-made medicines with the same active ingredient, strength and form.' },
+        { n: '3', title: 'Confirm with your pharmacist', body: 'Bring the option you like to your pharmacist or doctor before switching.' },
+      ],
+      trust: ['Independent & non-commercial', "We don't sell or deliver medicine", 'Prices updated June 2026', 'Information only — not medical advice'],
+      backToSearch: 'Back to search', resultsFor: 'Results for “Augmentin 1 GM”',
+      lblStrength: 'Strength', lblForm: 'Form', lblManufacturer: 'Manufacturer', lblPackPrice: 'Pack price', lblPerTab: 'Per tablet',
+      imported: 'Imported', madeInEgypt: 'Made in Egypt',
+      importedNote: 'Egyptian-made equivalents below can cost far less.',
+      exactHeader: 'Exact Egyptian equivalents',
+      exactSub: 'Same active ingredient, same strength, same form.',
+      cheapestLabel: 'Cheapest first', prioritizeLabel: 'Prioritize Egyptian-owned',
+      sortByLabel: 'Sort by price', sortAsc: 'Cheapest first', sortDesc: 'Most expensive first',
+      cheapestBadge: 'Cheapest', egyptianBadge: '🇪🇬 Egyptian-owned', unavailableLabel: 'Currently unavailable',
+      perTabUnit: 'per tablet', saveTpl: 'Save {p}% / tab',
+      relatedHeader: 'Related options — same class',
+      relatedNote: 'These treat similar conditions but are NOT a like-for-like swap. Only change with your pharmacist or doctor.',
+      sameClass: [
+        { name: 'Amoxicillin (alone)', note: 'Antibiotic without the clavulanic acid — does not cover the same resistant bacteria.' },
+        { name: 'Cefdinir', note: 'A different class (cephalosporin) sometimes used for similar infections.' },
+        { name: 'Azithromycin', note: 'A macrolide antibiotic — different mechanism and dosing schedule.' },
+      ],
+      safetyText: 'Badeel is for information only. Always confirm any switch with your pharmacist or doctor before changing your medicine.',
+      pricesUpdated: 'Prices last updated: June 2026',
+      emptyTitle: 'No exact match found',
+      emptyBodyTpl: 'We couldn’t find “{q}” in our database yet. Check the spelling or try the active ingredient.',
+      tipsTitle: 'Search tips',
+      tips: ['Check the spelling of the medicine name.', 'Try the active ingredient instead of the brand (e.g. amoxicillin).', 'Leave out the strength and pack size.'],
+      missingPrompt: 'Think this medicine should be here?', reportMissing: 'Report a missing medicine',
+      aboutTitle: 'About & Safety',
+      aboutIntro: 'Badeel helps people in Egypt find affordable, locally-made equivalents for expensive or imported prescription medicines.',
+      aboutSections: [
+        { title: 'What Badeel is', body: 'A free, independent information tool that matches your medicine to Egyptian-made options with the same active ingredient, strength and form. We don’t sell, stock or deliver medicine.' },
+        { title: 'Using equivalents safely', body: 'An “exact equivalent” shares the same active ingredient, strength and form — but you should still confirm any switch with your pharmacist or doctor, especially for antibiotics and chronic medicines. “Related options” are NOT interchangeable.' },
+        { title: 'Data source & freshness', body: 'Prices are drawn from published Egyptian medicine price lists and were last reviewed in June 2026. Actual prices may vary between pharmacies and over time.' },
+      ],
+      disclaimerText: 'Badeel is not a substitute for professional medical advice, diagnosis or treatment. Always seek the advice of a qualified pharmacist or physician.',
+      reportTitle: 'Report an error',
+      reportIntro: 'Spotted something wrong? Tell us and we’ll review it. This helps keep Badeel accurate for everyone.',
+      fMedLabel: 'Medicine name', fMedPlaceholder: 'e.g. Augmentin 1 GM',
+      fIssueLabel: 'What’s wrong?',
+      issueOptions: ['Wrong price', 'Wrong or missing equivalent', 'Medicine not in database', 'Something else'],
+      fDetailsLabel: 'Details', fDetailsPlaceholder: 'Describe the issue…',
+      fEmailLabel: 'Email (optional)', fEmailHelp: 'Only if you’d like us to follow up with you.',
+      submitBtn: 'Submit report',
+      thanksTitle: 'Thank you', thanksBody: 'Your report has been received. We review submissions regularly to keep the data accurate.', submitAnother: 'Submit another',
+      footerNote: 'Independent, non-commercial. Information only — not medical advice.',
+    },
+    ar: {
+      navSearch: 'بحث', navAbout: 'عن الخدمة والأمان', navReport: 'الإبلاغ عن خطأ',
+      themeLabelLight: 'فاتح', themeLabelDark: 'داكن',
+      tagline: 'اعثر على البديل المصري الأوفر لدوائك.',
+      heroTitle: 'نفس الدواء، صناعة مصرية — بسعر أقل.',
+      heroSub: 'ابحث بالاسم التجاري (مثل Augmentin) أو بالمادة الفعالة (مثل amoxicillin).',
+      searchPlaceholder: 'ابحث باسم الدواء أو المادة الفعالة…',
+      searchBtn: 'بحث', searchAria: 'ابحث عن دواء',
+      trySample: 'جرّب:',
+      steps: [
+        { n: '١', title: 'ابحث عن دوائك', body: 'اكتب الاسم التجاري أو المادة الفعالة من روشتتك.' },
+        { n: '٢', title: 'قارن البدائل', body: 'شاهد أدوية مصرية بنفس المادة الفعالة والتركيز والشكل الصيدلي.' },
+        { n: '٣', title: 'تأكد مع الصيدلي', body: 'اعرض الخيار المناسب على الصيدلي أو الطبيب قبل التغيير.' },
+      ],
+      trust: ['مستقل وغير تجاري', 'لا نبيع أو نوصّل الأدوية', 'الأسعار محدثة يونيو ٢٠٢٦', 'معلومات فقط — ليست نصيحة طبية'],
+      backToSearch: 'العودة للبحث', resultsFor: 'نتائج البحث عن «Augmentin 1 GM»',
+      lblStrength: 'التركيز', lblForm: 'الشكل', lblManufacturer: 'الشركة المصنعة', lblPackPrice: 'سعر العبوة', lblPerTab: 'لكل قرص',
+      imported: 'مستورد', madeInEgypt: 'صناعة مصرية',
+      importedNote: 'البدائل المصرية أدناه قد تكون أوفر بكثير.',
+      exactHeader: 'بدائل مصرية مطابقة',
+      exactSub: 'نفس المادة الفعالة، نفس التركيز، نفس الشكل.',
+      cheapestLabel: 'الأرخص أولاً', prioritizeLabel: 'أولوية للشركات المصرية',
+      sortByLabel: 'ترتيب حسب السعر', sortAsc: 'الأرخص أولاً', sortDesc: 'الأغلى أولاً',
+      cheapestBadge: 'الأرخص', egyptianBadge: '🇪🇬 شركة مصرية', unavailableLabel: 'غير متوفر حاليًا',
+      perTabUnit: 'لكل قرص', saveTpl: 'توفير ٪{p} للقرص',
+      relatedHeader: 'خيارات ذات صلة — نفس الفئة',
+      relatedNote: 'تعالج حالات مشابهة لكنها ليست بديلاً مطابقًا. لا تغيّر إلا باستشارة الصيدلي أو الطبيب.',
+      sameClass: [
+        { name: 'Amoxicillin (منفردًا)', note: 'مضاد حيوي بدون حمض الكلافولانيك — لا يغطي نفس أنواع البكتيريا المقاومة.' },
+        { name: 'Cefdinir', note: 'فئة مختلفة (سيفالوسبورين) تُستخدم أحيانًا لعدوى مشابهة.' },
+        { name: 'Azithromycin', note: 'مضاد حيوي من فئة الماكروليد — آلية وجرعات مختلفة.' },
+      ],
+      safetyText: 'بديل للمعلومات فقط. تأكد دائمًا من أي تبديل مع الصيدلي أو الطبيب قبل تغيير دوائك.',
+      pricesUpdated: 'آخر تحديث للأسعار: يونيو ٢٠٢٦',
+      emptyTitle: 'لم نجد تطابقًا',
+      emptyBodyTpl: 'لم نعثر على «{q}» في قاعدة بياناتنا بعد. تحقق من التهجئة أو جرّب المادة الفعالة.',
+      tipsTitle: 'نصائح للبحث',
+      tips: ['تحقق من تهجئة اسم الدواء.', 'جرّب المادة الفعالة بدل الاسم التجاري (مثل amoxicillin).', 'احذف التركيز وحجم العبوة.'],
+      missingPrompt: 'تعتقد أن هذا الدواء يجب أن يكون هنا؟', reportMissing: 'أبلغ عن دواء ناقص',
+      aboutTitle: 'عن الخدمة والأمان',
+      aboutIntro: 'يساعد بديل الناس في مصر على إيجاد بدائل محلية بأسعار مناسبة للأدوية المستوردة أو الغالية.',
+      aboutSections: [
+        { title: 'ما هو بديل', body: 'أداة معلومات مجانية ومستقلة تطابق دواءك مع خيارات مصرية بنفس المادة الفعالة والتركيز والشكل. لا نبيع أو نخزّن أو نوصّل الأدوية.' },
+        { title: 'استخدام البدائل بأمان', body: 'البديل المطابق يشترك في نفس المادة الفعالة والتركيز والشكل — لكن يجب تأكيد أي تبديل مع الصيدلي أو الطبيب، خاصة للمضادات الحيوية والأدوية المزمنة. «الخيارات ذات الصلة» ليست بديلاً مطابقًا.' },
+        { title: 'مصدر البيانات وحداثتها', body: 'الأسعار مأخوذة من قوائم أسعار الأدوية المصرية المنشورة وتمت مراجعتها آخر مرة في يونيو ٢٠٢٦. قد تختلف الأسعار الفعلية بين الصيدليات ومع الوقت.' },
+      ],
+      disclaimerText: 'بديل ليس بديلاً عن الاستشارة الطبية المتخصصة أو التشخيص أو العلاج. استشر دائمًا صيدليًا أو طبيبًا مؤهلاً.',
+      reportTitle: 'الإبلاغ عن خطأ',
+      reportIntro: 'لاحظت خطأً؟ أخبرنا وسنراجعه. هذا يساعد في الحفاظ على دقة بديل للجميع.',
+      fMedLabel: 'اسم الدواء', fMedPlaceholder: 'مثال: Augmentin 1 GM',
+      fIssueLabel: 'ما الخطأ؟',
+      issueOptions: ['سعر خاطئ', 'بديل خاطئ أو ناقص', 'الدواء غير موجود بقاعدة البيانات', 'شيء آخر'],
+      fDetailsLabel: 'التفاصيل', fDetailsPlaceholder: 'صف المشكلة…',
+      fEmailLabel: 'البريد الإلكتروني (اختياري)', fEmailHelp: 'فقط إذا رغبت في أن نتواصل معك.',
+      submitBtn: 'إرسال البلاغ',
+      thanksTitle: 'شكرًا لك', thanksBody: 'تم استلام بلاغك. نراجع البلاغات بانتظام للحفاظ على دقة البيانات.', submitAnother: 'إرسال بلاغ آخر',
+      footerNote: 'مستقل وغير تجاري. معلومات فقط — ليست نصيحة طبية.',
+    },
+  };
+
+  equivalents = [
+    { trade: 'E-Moxclav 1g', mfr: 'EIPICO', count: 10, egyptian: true, packPrice: 14, perTab: 1.40, save: 91, available: true },
+    { trade: 'Julmentin 2x 1g', mfr: 'Julphar', count: 15, egyptian: false, packPrice: 57.5, perTab: 3.83, save: 74, available: true },
+    { trade: 'Dexiclave 1g', mfr: 'Rameda', count: 10, egyptian: true, packPrice: 38.5, perTab: 3.85, save: 74, available: true },
+    { trade: 'Magnabiotic 1g', mfr: 'SEDICO', count: 10, egyptian: true, packPrice: 46.5, perTab: 4.65, save: 69, available: true },
+    { trade: 'Ultramox 1g', mfr: 'Pharco', count: 12, egyptian: true, packPrice: 65, perTab: 5.42, save: 64, available: true },
+    { trade: 'Clavimox 1g', mfr: 'Amoun', count: 14, egyptian: true, packPrice: 29, perTab: 2.07, save: 86, available: false },
+  ];
+
+  go(route) { this.setState({ route, showSuggest: false }); try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); } }
+  matches(q) { q = (q || '').toLowerCase(); return ['augment', 'amoxicillin', 'clavulan', 'e-moxclav', 'moxclav'].some(k => q.includes(k)); }
+
+  onQuery = (e) => this.setState({ query: e.target.value, showSuggest: true });
+  onSearchFocus = () => this.setState({ showSuggest: true });
+  onSearchBlur = () => { setTimeout(() => this.setState({ showSuggest: false }), 150); };
+  onSearchKey = (e) => { if (e.key === 'Enter') { e.preventDefault(); this.submitSearch(); } };
+  submitSearch = () => {
+    const q = (this.state.query || '').trim();
+    if (!q) return;
+    if (this.matches(q)) { this.setState({ query: 'Augmentin 1 GM' }); this.go('detail'); }
+    else this.setState({ route: 'empty', lastQuery: q, showSuggest: false });
+  };
+  tryAugmentin = () => { this.setState({ query: 'Augmentin 1 GM' }); this.go('detail'); };
+
+  setEn = () => this.setState({ lang: 'en' });
+  setAr = () => this.setState({ lang: 'ar' });
+  toggleTheme = () => this.setState(s => ({ theme: s.theme === 'dark' ? 'light' : 'dark' }));
+  togglePrioritize = () => this.setState(s => ({ prioritizeEg: !s.prioritizeEg }));
+  onSortChange = (e) => this.setState({ sortDir: e.target.value });
+
+  goSearch = () => this.go('search');
+  goAbout = () => this.go('about');
+  goReport = () => this.go('report');
+
+  onRMed = (e) => this.setState({ rMed: e.target.value });
+  onRIssue = (e) => this.setState({ rIssue: e.target.value });
+  onRDetails = (e) => this.setState({ rDetails: e.target.value });
+  onREmail = (e) => this.setState({ rEmail: e.target.value });
+  submitReport = (e) => { e.preventDefault(); this.setState({ reportSubmitted: true }); try { window.scrollTo({ top: 0 }); } catch (x) {} };
+  resetReport = () => this.setState({ reportSubmitted: false, rMed: '', rIssue: '', rDetails: '', rEmail: '' });
+
+  fmt(n) { let s = Number(n).toFixed(2); return s.replace(/\.?0+$/, ''); }
+  money(n) { return this.state.lang === 'ar' ? `${this.fmt(n)} ج.م` : `${this.fmt(n)} EGP`; }
+  perTabStr(n) {
+    const v = Number(n).toFixed(2);
+    return this.state.lang === 'ar' ? `${v} ج.م` : `${v} EGP`;
+  }
+  packStr(price, count) {
+    const t = this.T[this.state.lang];
+    const unit = this.state.lang === 'ar' ? 'قرص' : 'tabs';
+    return `${this.money(price)} · ${count} ${unit}`;
+  }
+
+  stepsView() {
+    const t = this.T[this.state.lang];
+    const kinds = ['search', 'equal', 'check'];
+    return t.steps.map((st, i) => {
+      const d = (0.08 + i * 0.1) + 's';
+      const k = kinds[i] || 'search';
+      return {
+        ...st, delay: d, isSearch: k === 'search', isEqual: k === 'equal', isCheck: k === 'check',
+        cardStyle: {
+          background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '16px',
+          padding: '22px', boxShadow: 'var(--shadow)', animation: 'fadeUp .5s ease both',
+          animationDelay: d, transition: 'transform .2s ease, box-shadow .2s ease',
+        },
+        iconStyle: {
+          display: 'inline-flex', width: '46px', height: '46px', borderRadius: '12px',
+          background: 'var(--primary-soft)', color: 'var(--primary)', alignItems: 'center',
+          justifyContent: 'center', animation: 'bob 5s ease-in-out infinite', animationDelay: d,
+        },
+      };
+    });
+  }
+
+  buildEquiv() {
+    const t = this.T[this.state.lang];
+    const active = 'Amoxicillin + Clavulanic acid';
+    const strength = '1 g';
+    const form = this.state.lang === 'ar' ? 'قرص مغلف' : 'Film-coated tablet';
+    const isAr = this.state.lang === 'ar';
+    const dir = this.state.sortDir === 'desc' ? -1 : 1;
+    const byPrice = (a, b) => dir * (a.packPrice - b.packPrice);
+    const cheapestTrade = (this.equivalents.filter(m => m.available)
+      .reduce((lo, m) => (!lo || m.packPrice < lo.packPrice) ? m : lo, null) || {}).trade || null;
+    const avail = this.equivalents.filter(m => m.available).sort(byPrice);
+    if (this.state.prioritizeEg) avail.sort((a, b) => (b.egyptian - a.egyptian));
+    const unavail = this.equivalents.filter(m => !m.available).sort(byPrice);
+    const list = [...avail, ...unavail];
+    return list.map((m, i) => {
+      const unavailable = !m.available;
+      const cheapest = m.trade === cheapestTrade && m.available;
+      const cardStyle = {
+        position: 'relative', display: 'flex', flexWrap: 'wrap', gap: '20px 40px',
+        alignItems: 'flex-start', justifyContent: 'space-between',
+        background: 'var(--surface)', borderRadius: '16px', padding: '20px',
+        border: cheapest ? '1.5px solid var(--green)' : '1px solid var(--border)',
+        boxShadow: cheapest ? '0 6px 24px color-mix(in srgb, var(--green) 18%, transparent)' : 'var(--shadow)',
+        opacity: unavailable ? 0.6 : 1,
+        animation: 'fadeUp .45s ease both', animationDelay: (0.05 + i * 0.06) + 's',
+        transition: 'transform .2s ease, box-shadow .2s ease',
+      };
+      const hasImg = !!m.img;
+      return {
+        trade: m.trade, mfr: m.mfr, egyptian: m.egyptian, available: m.available, unavailable, cheapest,
+        hasImg, img: m.img || '', noImg: !hasImg,
+        mfrInitial: (m.mfr || '?').trim().charAt(0).toUpperCase(),
+        mfrDotStyle: { display: 'inline-flex', flexShrink: 0, width: '20px', height: '20px', borderRadius: '50%', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 700, color: '#fff', background: this.mfrColor(m.mfr) },
+        active, strength, form,
+        packStr: this.packStr(m.packPrice, m.count),
+        perTabStr: this.perTabStr(m.perTab),
+        perTabUnit: t.perTabUnit,
+        packPriceStr: this.money(m.packPrice),
+        packUnit: isAr ? `للعبوة · ${m.count} قرص` : `per pack · ${m.count} tabs`,
+        perTabLine: isAr ? `${this.perTabStr(m.perTab)} لكل قرص` : `${this.perTabStr(m.perTab)} / tab`,
+        priceColor: cheapest ? 'var(--green)' : 'var(--text)',
+        perTabColor: cheapest ? 'var(--green)' : 'var(--text)',
+        saveStr: t.saveTpl.replace('{p}', this.state.lang === 'ar' ? this.arNum(m.save) : m.save),
+        cardStyle,
+      };
+    });
+  }
+
+  arNum(n) { return String(n).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]); }
+
+  mfrColor(name) {
+    const hues = [172, 150, 200, 130, 260, 24, 340];
+    let h = 0; for (const c of (name || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return `oklch(0.62 0.11 ${hues[h % hues.length]})`;
+  }
+
+  navStyle(active) {
+    return {
+      background: active ? 'var(--primary-soft)' : 'none', border: 'none',
+      color: active ? 'var(--primary)' : 'var(--muted)', fontWeight: active ? 600 : 500,
+      fontSize: '14px', padding: '8px 13px', borderRadius: '9px',
+    };
+  }
+  langBtnStyle(active) {
+    return {
+      background: active ? 'var(--primary)' : 'transparent', color: active ? 'var(--on-primary)' : 'var(--muted)',
+      border: 'none', padding: '7px 13px', fontSize: '13px', fontWeight: 600, minWidth: '38px',
+    };
+  }
+
+  renderVals() {
+    const s = this.state;
+    const t = this.T[s.lang];
+    const isAr = s.lang === 'ar';
+    const q = s.lastQuery || s.query;
+    return {
+      theme: s.theme, lang: s.lang, dir: isAr ? 'rtl' : 'ltr',
+      isSearch: s.route === 'search', isDetail: s.route === 'detail', isEmpty: s.route === 'empty',
+      isAbout: s.route === 'about', isReport: s.route === 'report',
+      reportSubmitted: s.reportSubmitted, reportOpen: !s.reportSubmitted,
+      isEn: !isAr, isAr, brand: isAr ? 'بديل' : 'Badeel',
+      backArrowFlip: isAr ? 'scaleX(-1)' : 'none',
+
+      navSearch: t.navSearch, navAbout: t.navAbout, navReport: t.navReport,
+      navSearchStyle: this.navStyle(s.route === 'search'),
+      navAboutStyle: this.navStyle(s.route === 'about'),
+      navReportStyle: this.navStyle(s.route === 'report'),
+      enBtnStyle: this.langBtnStyle(!isAr), arBtnStyle: this.langBtnStyle(isAr),
+      setEn: this.setEn, setAr: this.setAr,
+      toggleTheme: this.toggleTheme,
+      themeLabel: s.theme === 'dark' ? t.themeLabelLight : t.themeLabelDark,
+      themeToggleLabel: s.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode',
+      goSearch: this.goSearch, goAbout: this.goAbout, goReport: this.goReport,
+
+      tagline: t.tagline, heroTitle: t.heroTitle, heroSub: t.heroSub,
+      searchPlaceholder: t.searchPlaceholder, searchBtn: t.searchBtn, searchAria: t.searchAria,
+      query: s.query, onQuery: this.onQuery, onSearchFocus: this.onSearchFocus, onSearchBlur: this.onSearchBlur,
+      onSearchKey: this.onSearchKey, submitSearch: this.submitSearch, tryAugmentin: this.tryAugmentin, trySample: t.trySample,
+      showSuggestList: s.showSuggest && (s.query || '').trim().length > 0 && this.suggestions().length > 0,
+      suggestions: this.suggestions(),
+      steps: this.stepsView(), trust: t.trust,
+
+      backToSearch: t.backToSearch, resultsFor: t.resultsFor,
+      lblStrength: t.lblStrength, lblForm: t.lblForm, lblManufacturer: t.lblManufacturer, lblPackPrice: t.lblPackPrice, lblPerTab: t.lblPerTab,
+      searched: {
+        trade: 'Augmentin 1 GM', actives: 'Amoxicillin + Clavulanic acid',
+        strength: '1 g', form: isAr ? 'قرص مغلف' : 'Film-coated tablet', mfr: 'GSK',
+        packStr: this.packStr(210, 14), perTabStr: this.perTabStr(15),
+        imported: true, badge: t.imported,
+        badgeStyle: { fontSize: '13px', fontWeight: 600, color: 'var(--amber-strong)', background: 'var(--amber-soft)', border: '1px solid var(--amber-border)', padding: '6px 13px', borderRadius: '999px', whiteSpace: 'nowrap' },
+      },
+      importedNote: t.importedNote,
+      exactHeader: t.exactHeader, exactSub: t.exactSub,
+      cheapestLabel: t.cheapestLabel, prioritizeLabel: t.prioritizeLabel, prioritizeEg: s.prioritizeEg, togglePrioritize: this.togglePrioritize,
+      sortByLabel: t.sortByLabel, sortAsc: t.sortAsc, sortDesc: t.sortDesc, sortDir: s.sortDir, onSortChange: this.onSortChange,
+      switchTrackStyle: {
+        position: 'relative', width: '46px', height: '26px', borderRadius: '999px', border: 'none',
+        background: s.prioritizeEg ? 'var(--primary)' : 'var(--border)', transition: 'background .2s', flexShrink: 0, padding: 0,
+      },
+      switchThumbStyle: {
+        position: 'absolute', top: '3px', insetInlineStart: s.prioritizeEg ? '23px' : '3px',
+        width: '20px', height: '20px', borderRadius: '50%', background: '#fff', transition: 'inset-inline-start .2s', boxShadow: '0 1px 3px rgba(0,0,0,.3)',
+      },
+      cheapestBadge: t.cheapestBadge, egyptianBadge: t.egyptianBadge, unavailableLabel: t.unavailableLabel,
+      equivView: this.buildEquiv(),
+      relatedHeader: t.relatedHeader, relatedNote: t.relatedNote, sameClass: t.sameClass,
+      safetyText: t.safetyText, pricesUpdated: t.pricesUpdated,
+
+      emptyTitle: t.emptyTitle, emptyBody: t.emptyBodyTpl.replace('{q}', q || ''),
+      tipsTitle: t.tipsTitle, tips: t.tips, missingPrompt: t.missingPrompt, reportMissing: t.reportMissing,
+
+      aboutTitle: t.aboutTitle, aboutIntro: t.aboutIntro, aboutSections: t.aboutSections, disclaimerText: t.disclaimerText,
+
+      reportTitle: t.reportTitle, reportIntro: t.reportIntro,
+      fMedLabel: t.fMedLabel, fMedPlaceholder: t.fMedPlaceholder, fIssueLabel: t.fIssueLabel, issueOptions: t.issueOptions,
+      fDetailsLabel: t.fDetailsLabel, fDetailsPlaceholder: t.fDetailsPlaceholder,
+      fEmailLabel: t.fEmailLabel, fEmailHelp: t.fEmailHelp, submitBtn: t.submitBtn,
+      rMed: s.rMed, rIssue: s.rIssue, rDetails: s.rDetails, rEmail: s.rEmail,
+      onRMed: this.onRMed, onRIssue: this.onRIssue, onRDetails: this.onRDetails, onREmail: this.onREmail,
+      submitReport: this.submitReport, resetReport: this.resetReport,
+      thanksTitle: t.thanksTitle, thanksBody: t.thanksBody, submitAnother: t.submitAnother,
+      footerNote: t.footerNote,
+    };
+  }
+
+  suggestions() {
+    const q = (this.state.query || '').trim().toLowerCase();
+    if (!q) return [];
+    const isAr = this.state.lang === 'ar';
+    const idx = [
+      { label: 'Augmentin 1 GM', sub: isAr ? 'Amoxicillin + Clavulanic acid · 1 g · قرص' : 'Amoxicillin + Clavulanic acid · 1 g · Tablet' },
+      { label: 'Augmentin', sub: isAr ? 'اسم تجاري · GSK' : 'Brand · GSK' },
+      { label: 'Amoxicillin + Clavulanic acid', sub: isAr ? 'مادة فعالة' : 'Active ingredient' },
+    ];
+    const hit = ['augment', 'amoxicillin', 'clavulan', 'e-moxclav', 'moxclav'].some(k => q.includes(k));
+    if (!hit) return [];
+    return idx.filter(o => (o.label + ' ' + o.sub).toLowerCase().includes(q) || hit).slice(0, 3).map(o => ({
+      label: o.label, sub: o.sub,
+      onPick: () => this.tryAugmentin(),
+      onKey: (e) => { if (e.key === 'Enter') this.tryAugmentin(); },
+    }));
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Netlify config — publishes the static site in web/. No build step.
+[build]
+  publish = "web"
+  command = ""
+
+# Long-cache the big data index (rename with a hash if you update it often).
+[[headers]]
+  for = "/data/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
