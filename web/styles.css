@@ -193,6 +193,10 @@ a { color:var(--primary); }
   border:1px solid var(--green-border); border-radius:999px; padding:4px 10px; font-size:12.5px; font-weight:600; }
 .unavail-tag { display:inline-block; margin-top:9px; color:var(--danger); font-size:12.5px; font-weight:600; }
 .no-eq { background:var(--surface-2); border-radius:14px; padding:20px; color:var(--muted); font-size:14.5px; }
+.load-more-wrap { display:flex; justify-content:center; margin-top:18px; }
+.load-more { background:var(--surface); border:1.5px solid var(--border); color:var(--text);
+  border-radius:11px; padding:11px 24px; font-weight:600; font-size:14.5px; transition:.15s; }
+.load-more:hover { border-color:var(--primary); color:var(--primary); background:var(--primary-soft); }
 
 /* Same-class */
 .sameclass .sec-hd h2 { font-size:20px; color:var(--muted); }

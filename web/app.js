@@ -16,6 +16,7 @@
     anchorIdx: null,
     sortDir: "asc",
     prioritizeEg: false,
+    eqShown: 6, // equivalents visible before "Load more" (batches of 6)
     report: { med: "", issue: "", details: "", email: "", submitted: false },
     suggest: [],
     activeSuggest: -1,
@@ -54,6 +55,7 @@
       cheapest: "Cheapest", egOwned: "Egyptian-owned",
       perPack: (n) => `per pack · ${n} units`, unavailable: "Currently unavailable",
       save: (p) => `Save ${p}% / box`,
+      loadMore: (n) => `Load more · ${n} left`,
       noEq: "We found this medicine, but no exact Egyptian equivalent is in our data yet. Please confirm options with your pharmacist.",
       sameTitle: "Related options — same class",
       amberNote: "These treat similar conditions but are NOT a like-for-like swap. Only change with your pharmacist or doctor.",
@@ -114,6 +116,7 @@
       cheapest: "الأرخص", egOwned: "شركة مصرية",
       perPack: (n) => `للعلبة · ${n} وحدة`, unavailable: "غير متوفر حاليًا",
       save: (p) => `وفّر ${p}% / علبة`,
+      loadMore: (n) => `عرض المزيد · ${n} متبقٍّ`,
       noEq: "وجدنا هذا الدواء، لكن لا يوجد بديل مصري مطابق في بياناتنا بعد. برجاء التأكد من الصيدلي.",
       sameTitle: "خيارات قريبة — نفس التصنيف",
       amberNote: "هذه تُستخدم لحالات مشابهة لكنها ليست بديلًا مطابقًا. لا تغيّرها إلا باستشارة الصيدلي أو الطبيب.",
@@ -291,7 +294,7 @@
     S.lastQuery = query;
     const idx = bestAnchor(query);
     if (idx == null) { go("empty"); return; }
-    S.anchorIdx = idx; S.suggest = []; S.activeSuggest = -1;
+    S.anchorIdx = idx; S.suggest = []; S.activeSuggest = -1; S.eqShown = 6;
     go("detail");
   }
 
@@ -441,7 +444,8 @@
             ${esc(t().prioritize)}
           </label>
         </div>
-        <div class="eq-list">${sorted.map((d, k) => eqCard(d, a, cheapestVal, k)).join("")}</div>`
+        <div class="eq-list">${sorted.slice(0, S.eqShown).map((d, k) => eqCard(d, a, cheapestVal, k)).join("")}</div>
+        ${sorted.length > S.eqShown ? `<div class="load-more-wrap"><button class="load-more" data-loadmore>${esc(t().loadMore(arDigits(sorted.length - S.eqShown)))}</button></div>` : ""}`
         : `<div class="no-eq">${esc(t().noEq)}</div>`}`;
 
     const sc = sameClass(a);
@@ -607,6 +611,8 @@
 
     const sortSel = document.querySelector("[data-sort]");
     if (sortSel) sortSel.onchange = () => { S.sortDir = sortSel.value; render(); };
+    const loadMore = document.querySelector("[data-loadmore]");
+    if (loadMore) loadMore.onclick = () => { S.eqShown += 6; render(); };
     const prio = document.querySelector("[data-prioritize]");
     if (prio) {
       const toggle = () => { S.prioritizeEg = !S.prioritizeEg; render(); };
@@ -628,7 +634,7 @@
 
     document.querySelectorAll("[data-pick]").forEach((el) => el.onmousedown = (e) => { e.preventDefault(); pick(+el.dataset.pick); });
   }
-  function pick(i) { S.anchorIdx = i; S.query = DRUGS[i].n; S.suggest = []; go("detail"); }
+  function pick(i) { S.anchorIdx = i; S.query = DRUGS[i].n; S.suggest = []; S.eqShown = 6; go("detail"); }
 
   function refreshSuggest() {
     const bar = document.querySelector(".searchbar");
