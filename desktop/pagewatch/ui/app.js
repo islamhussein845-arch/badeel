@@ -113,9 +113,22 @@ function renderTop(m) {
   clock();
 }
 
+function shot(m, name, label) {
+  if (!name) return null;
+  const img = el('img', { alt: `${label} screenshot of ${m.name}` });
+  const box = el('button', { className: 'shot', title: 'Enlarge', data: { name }, onclick: () => { $('#viewer img').src = img.src; $('#viewer img').alt = img.alt; $('#viewer').showModal(); } },
+    el('small', { textContent: label }), img);
+  pw.call('shot', { id: m.id, name }).then(src => { if (src) img.src = src; else box.remove(); });
+  return box;
+}
+function renderSeen(m) { // the newest screenshot changes on every check, so it updates on its own
+  const box = $('#seen');
+  if (box && (box.firstChild?.dataset.name || '') !== (m.shot || '')) box.replaceChildren(...[shot(m, m.shot, 'Latest')].filter(Boolean));
+}
+
 async function renderLog(m) {
   const key = m ? JSON.stringify([m.id, (m.history || []).map(h => h.at), m.text]) : '';
-  if (key === logKey) return; // keeps open sections open
+  if (key === logKey) return m && renderSeen(m); // keeps open sections open
   logKey = key;
   if (!m) return $('#log').replaceChildren();
   const history = await Promise.all((m.history || []).map(async (h, i) => {
@@ -125,13 +138,17 @@ async function renderLog(m) {
       el('summary', {}, el('span', { textContent: new Date(h.at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) }),
         el('small', { textContent: `+${count('add')} / −${count('del')}${h.alert ? '' : ' / no alert'}` })),
       ...changes.filter(c => c.t !== 'same').slice(0, 200).map(c => el('div', { className: c.t },
-        el('i', { textContent: c.t === 'add' ? '+' : '−' }), el(c.t === 'add' ? 'ins' : 'del', { dir: 'auto', textContent: c.s }))));
+        el('i', { textContent: c.t === 'add' ? '+' : '−' }), el(c.t === 'add' ? 'ins' : 'del', { dir: 'auto', textContent: c.s }))),
+      (h.shot || h.oldShot) && el('div', { className: 'shots' }, shot(m, h.oldShot, 'Before'), shot(m, h.shot, 'After')));
   }));
   if (key !== logKey) return;
   $('#log').replaceChildren(el('h2', { textContent: 'Change history' }),
     ...(history.length ? history : [el('p', { className: 'muted', textContent: 'No changes yet. The first one will appear here.' })]),
     el('h2', { textContent: 'Current text' }),
-    el('details', {}, el('summary', {}, el('span', { textContent: 'What PageWatch sees now' })), el('pre', { dir: 'auto', textContent: m.text || 'Not captured yet.' })));
+    el('details', { open: true }, el('summary', {}, el('span', { textContent: 'What PageWatch sees now' }), el('small', { data: { ago: 'checkedAt' } })),
+      el('div', { className: 'seen' }, el('pre', { dir: 'auto', textContent: m.text || 'Not captured yet.' }), el('div', { id: 'seen' }))));
+  renderSeen(now() || m);
+  clock();
 }
 
 function clock() {
@@ -161,6 +178,7 @@ function edit(m = {}) {
   for (const k of ['url', 'name', 'tag', 'mode', 'interval', 'delay', 'webhook']) if (m[k] != null) form.elements[k].value = m[k];
   form.include.value = (m.include || []).join('\n');
   form.exclude.value = (m.exclude || []).join('\n');
+  form.everyCheck.checked = !!m.everyCheck;
   form.ctype.value = m.condition?.type || 'any';
   form.cvalue.value = m.condition?.value || '';
   $('#formTitle').textContent = editing ? 'Edit monitor' : 'New monitor';
@@ -202,14 +220,8 @@ function renderSettings(s) {
   if (!$('#tone').options.length) { // the choices never change while the app runs
     const tones = [...(s.personal.includes('sound.mp3') ? [['gta', 'GTA V Online']] : []), ['chime', 'PageWatch chime'], ['off', 'Off']];
     $('#tone').append(...tones.map(([value, textContent]) => el('option', { value, textContent })));
-    $('#fonts').append(...Object.entries(FONTS).map(([role, f]) => {
-      const pick = el('select', { name: role, onchange: () => pw.call('settings', { fonts: { ...state.settings.fonts, [role]: pick.value } }) },
-        ...fontChoices(role, s.personal).map(n => el('option', { value: n, textContent: n })));
-      return el('label', { className: 'pick' }, f.name, pick);
-    }));
   }
   $('#tone').value = s.settings.sound ? s.settings.tone || $('#tone').options[0].value : 'off';
-  for (const role of Object.keys(FONTS)) $(`#fonts [name=${role}]`).value = fontFor(role, s);
   applyFonts(s);
 }
 for (const k of TOGGLES) $('#' + k).onchange = e => pw.call('settings', { [k]: e.target.checked });

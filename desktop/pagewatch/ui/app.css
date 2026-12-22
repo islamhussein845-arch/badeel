@@ -84,7 +84,7 @@ main{flex:1;overflow:auto;margin-top:36px;padding:4px 32px 32px 20px;min-width:0
 /* history */
 #log h2{margin:28px 0 10px}#log h2:first-child{margin-top:0}
 details{background:var(--tile);border-radius:20px;margin-bottom:8px}
-summary{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 20px;cursor:pointer;border-radius:20px;list-style:none;font-weight:500}
+summary{outline-offset:-2px;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 20px;cursor:pointer;border-radius:20px;list-style:none;font-weight:500}
 summary:hover{background:var(--raise)}
 details[open]{padding-bottom:14px}
 details div{display:flex;gap:12px;padding:3px 20px;overflow-wrap:anywhere}
@@ -93,6 +93,15 @@ ins{text-decoration:none;min-width:0}.del{color:var(--muted)}del{text-decoration
 pre{margin:0;padding:4px 20px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;color:var(--soft);font:13px/1.6 var(--mono)}
 .empty{height:calc(100vh - 120px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center}
 .empty .glyph{margin-bottom:20px}.empty button{margin-top:16px}
+
+.shots,.seen{display:grid!important;grid-template-columns:1fr 1fr;gap:14px!important;align-items:start}
+.shots{padding-top:14px!important}#seen{padding:0}.seen pre{padding:0}
+.shot{display:block;width:100%;padding:10px 12px 12px;border-radius:16px;background:var(--bg);border-color:var(--line);text-align:left;white-space:normal;outline-offset:-2px}
+.shot:hover{background:var(--bg);border-color:var(--edge)}
+.shot small{display:block;margin-bottom:8px}
+.shot img{display:block;width:100%;max-height:300px;object-fit:contain;object-position:left top;border-radius:8px}
+#viewer{width:min(1100px,calc(100vw - 64px))}#viewer[open]{display:flex;flex-direction:column}#viewer .scroll{padding:20px 20px 0}
+#viewer img{display:block;max-width:100%;margin:auto;border-radius:12px}
 
 /* dialogs */
 dialog{background:var(--tile);color:var(--text);border:1px solid var(--line);border-radius:28px;width:620px;max-height:calc(100vh - 88px);padding:0}
@@ -130,3 +139,4 @@ body.toast{display:block;border:1px solid var(--line);padding:10px;overflow:auto
 
 @media (max-width:1040px){.bento{grid-template-columns:200px repeat(3,minmax(0,1fr))}.glyph{width:172px;height:172px}.tile{padding:14px}.tile small{white-space:nowrap;letter-spacing:.02em}.next strong{font-size:56px}.dots i{width:7px;height:7px}.tile strong{font-size:36px}.tile b{font-size:16px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.fields .switch{display:flex;padding:2px 0;font:14px/1.5 var(--sans)}.fields .switch input{margin:0;width:44px}

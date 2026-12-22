@@ -33,7 +33,7 @@ const isHttp = u => /^https?:\/\//i.test(u || '');
 // ---------- checking ----------
 function pageWindow(show) {
   const w = new BrowserWindow({ show, width: 1280, height: 900, backgroundColor: '#ffffff', autoHideMenuBar: true,
-    webPreferences: { partition: 'persist:watch', sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
+    webPreferences: { partition: 'persist:watch', sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, offscreen: !show } });
   w.webContents.setAudioMuted(true);
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   return w;
@@ -50,14 +50,48 @@ const extract = (inc, exc) => `(() => {
   hidden.forEach(([e]) => e.style.display = 'none');
   const text = roots.map(e => e.innerText || e.textContent || '').join('\\n');
   hidden.forEach(([e, d]) => e.style.display = d);
-  return { found: roots.length, text };
+  const boxes = roots.map(e => e.getBoundingClientRect()).filter(b => b.width && b.height);
+  const x = Math.max(0, Math.min(...boxes.map(b => b.left)) + scrollX), y = Math.max(0, Math.min(...boxes.map(b => b.top)) + scrollY);
+  const box = boxes.length ? { x, y, width: Math.min(1920, Math.max(...boxes.map(b => b.right)) + scrollX - x),
+    height: Math.min(4000, Math.max(...boxes.map(b => b.bottom)) + scrollY - y) } : null;
+  return { found: roots.length, text, box };
 })()`;
+
+async function screenshot(w, box) {
+  if (!box || box.width < 1 || box.height < 1) return null;
+  try {
+    w.webContents.debugger.attach('1.3');
+    const r = await timeout(w.webContents.debugger.sendCommand('Page.captureScreenshot',
+      { format: 'webp', quality: 80, captureBeyondViewport: true, clip: { ...box, scale: 1 } }), 10000);
+    return Buffer.from(r.data, 'base64');
+  } catch (e) { console.error('Screenshot failed:', e.message); return null; } // the text check still counts
+}
+function shotDir(m) {
+  if (!/^[\w-]+$/.test(m.id)) throw new Error('Bad monitor id');
+  return path.join(app.getPath('userData'), 'shots', m.id);
+}
+function keepShot(m, image) {
+  m.shot = null;
+  if (!image) return;
+  try {
+    fs.mkdirSync(shotDir(m), { recursive: true });
+    const name = Date.now() + '.webp';
+    fs.writeFileSync(path.join(shotDir(m), name), image);
+    m.shot = name; m.shotAt = Date.now();
+  } catch (e) { console.error(e); }
+}
+// Deletes this monitor's screenshots that neither the current text nor the history uses.
+function pruneShots(m) {
+  const used = new Set([m.shot, ...(m.history || []).flatMap(h => [h.shot, h.oldShot])]);
+  try { for (const f of fs.readdirSync(shotDir(m))) if (/^\d+\.webp$/.test(f) && !used.has(f)) fs.unlinkSync(path.join(shotDir(m), f)); }
+  catch (e) { if (e.code !== 'ENOENT') console.error(e); }
+}
 
 async function read(m) {
   if (m.mode === 'raw') { // JSON, RSS, plain text
     const res = await timeout(net.fetch(m.url, { cache: 'no-store' }), 45000);
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    return clean(await res.text());
+    return { text: clean(await res.text()), image: null };
   }
   const w = pageWindow(false);
   try {
@@ -68,7 +102,7 @@ async function read(m) {
     if (status >= 400) throw new Error('HTTP ' + status);
     const r = await timeout(w.webContents.executeJavaScript(extract(m.include || [], m.exclude || [])), 15000);
     if (!r.found) throw new Error('Selector matched nothing on the page');
-    return clean(r.text);
+    return { text: clean(r.text), image: await screenshot(w, r.box) };
   } finally { w.destroy(); }
 }
 
@@ -76,17 +110,21 @@ async function check(id) {
   const m = find(id);
   if (!m) return;
   try {
-    const text = await read(m);
+    const { text, image } = await read(m);
     if (!text) throw new Error('The page returned no text');
     const now = Date.now();
     if (find(id) !== m) return; // edited or deleted while checking
     m.error = null; m.checkedAt = now;
-    if (m.text == null) m.text = text;
+    const oldShot = m.shot;
+    let news = 'Checked: no change.';
+    keepShot(m, image);
+    if (m.text == null) { m.text = text; news = 'First check done. Watching from now on.'; }
     else if (text !== m.text) {
       const changes = diff(m.text, text);
       const alert = matches(m.condition, text, changes);
-      m.history = [{ at: now, old: m.text, text, alert }, ...(m.history || [])].slice(0, KEEP);
+      m.history = [{ at: now, old: m.text, text, alert, oldShot, shot: m.shot }, ...(m.history || [])].slice(0, KEEP);
       m.text = text; m.changedAt = now;
+      news = alert ? null : 'Changed, but it did not match your alert rule.';
       if (alert) {
         m.unread = (m.unread || 0) + 1;
         const added = changes.filter(c => c.t === 'add').map(c => c.s).slice(0, 3).join(' · ');
@@ -95,8 +133,12 @@ async function check(id) {
           body: JSON.stringify({ name: m.name, url: m.url, added }) }).catch(() => {});
       }
     }
+    pruneShots(m);
+    if (m.everyCheck && news) notify({ id, title: m.name, body: news, url: m.url, routine: true });
   } catch (e) {
+    if (find(id) !== m) return;
     m.error = e.message; m.checkedAt = Date.now();
+    if (m.everyCheck) notify({ id, title: m.name, body: 'Check failed: ' + e.message, url: m.url, routine: true });
   }
 }
 function enqueue(id) {
@@ -157,6 +199,8 @@ async function playSound() {
   player.webContents.send('state', { tone });
 }
 function popup(a) {
+  const old = a.routine ? alerts.findIndex(x => x.routine && x.id === a.id) : -1;
+  if (old >= 0) alerts.splice(old, 1); // one card per monitor for routine results
   alerts.unshift({ ...a, at: Date.now() });
   alerts.length = Math.min(alerts.length, 4);
   showToast();
@@ -228,7 +272,7 @@ const actions = {
       interval: Math.max(MIN_SECONDS, Number(data.interval) || 600),
       delay: Math.min(60, Math.max(0, Number(data.delay) || 0)),
       condition: data.condition || { type: 'any' }, webhook: String(data.webhook || '').trim(),
-      tag: String(data.tag || '').trim(),
+      tag: String(data.tag || '').trim(), everyCheck: !!data.everyCheck,
     };
     let m = find(data.id);
     if (!m) { m = { id: require('crypto').randomUUID(), history: [], ...fields }; db.monitors.push(m); }
@@ -243,12 +287,21 @@ const actions = {
     enqueue(m.id);
     return m.id;
   },
-  remove(id) { db.monitors = db.monitors.filter(m => m.id !== id); save(); },
+  shot({ id, name }) {
+    const m = find(id);
+    if (!m || !/^\d+\.webp$/.test(name)) return null;
+    try { return 'data:image/webp;base64,' + fs.readFileSync(path.join(shotDir(m), name), 'base64'); } catch { return null; }
+  },
+  remove(id) {
+    const m = find(id);
+    if (m) pruneShots({ id: m.id });
+    db.monitors = db.monitors.filter(m => m.id !== id); save();
+  },
   pause(id) { const m = find(id); if (m) m.paused = !m.paused; save(); },
   check(id) { enqueue(id); },
   checkAll() { db.monitors.filter(m => !m.paused).forEach(m => enqueue(m.id)); },
   seen(id) { const m = find(id); if (m && m.unread) { m.unread = 0; save(); } },
-  clearHistory(id) { const m = find(id); if (m) { m.history = []; m.unread = 0; } save(); },
+  clearHistory(id) { const m = find(id); if (m) { m.history = []; m.unread = 0; pruneShots(m); } save(); },
   diff: ({ a, b }) => diff(a, b),
   pick,
   settings(s) { Object.assign(db.settings, s); applyTheme(); applyStartup(); save(); },
@@ -267,7 +320,7 @@ const actions = {
     const list = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
     if (!Array.isArray(list)) throw new Error('Not a PageWatch backup');
     for (const m of list)
-      if (m && m.id && isHttp(m.url) && !find(m.id)) db.monitors.push({ history: [], interval: 600, ...m });
+      if (m && /^[\w-]+$/.test(m.id) && isHttp(m.url) && !find(m.id)) db.monitors.push({ history: [], interval: 600, ...m });
     save();
   },
 };
