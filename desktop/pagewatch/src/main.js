@@ -1,0 +1,255 @@
+'use strict';
+const { app, BrowserWindow, Tray, Menu, ipcMain, shell, session, nativeImage, screen, dialog, net } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const { clean, diff, matches } = require('./core');
+
+const UI = path.join(__dirname, '..', 'ui');
+const MIN_SECONDS = 30, KEEP = 50;
+let db, dbFile, win, tray, toast, quitting = false;
+const busy = new Set(), queue = [], alerts = [];
+let working = false;
+
+const defaults = () => ({ settings: { sound: true, startup: true, paused: false }, monitors: [] });
+function load() {
+  dbFile = path.join(app.getPath('userData'), 'pagewatch.json');
+  try { db = { ...defaults(), ...JSON.parse(fs.readFileSync(dbFile, 'utf8')) }; }
+  catch (e) {
+    if (e.code !== 'ENOENT') fs.copyFileSync(dbFile, dbFile + '.broken');
+    db = defaults();
+  }
+}
+function save() {
+  fs.writeFileSync(dbFile + '.tmp', JSON.stringify(db));
+  fs.renameSync(dbFile + '.tmp', dbFile);
+  if (win && !win.isDestroyed()) win.webContents.send('state', state());
+}
+const state = () => ({ ...db, checking: [...busy] });
+const find = id => db.monitors.find(m => m.id === id);
+const isHttp = u => /^https?:\/\//i.test(u || '');
+
+// ---------- checking ----------
+function pageWindow(show) {
+  const w = new BrowserWindow({ show, width: 1280, height: 900, backgroundColor: '#ffffff', autoHideMenuBar: true,
+    webPreferences: { partition: 'persist:watch', sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
+  w.webContents.setAudioMuted(true);
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  return w;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const timeout = (p, ms) => {
+  let t;
+  return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('Timed out')), ms); })]).finally(() => clearTimeout(t));
+};
+const extract = (inc, exc) => `(() => {
+  const inc = ${JSON.stringify(inc)}, exc = ${JSON.stringify(exc)};
+  const roots = inc.length ? inc.flatMap(s => [...document.querySelectorAll(s)]) : [document.body];
+  const hidden = exc.flatMap(s => [...document.querySelectorAll(s)]).map(e => [e, e.style.display]);
+  hidden.forEach(([e]) => e.style.display = 'none');
+  const text = roots.map(e => e.innerText || e.textContent || '').join('\\n');
+  hidden.forEach(([e, d]) => e.style.display = d);
+  return { found: roots.length, text };
+})()`;
+
+async function read(m) {
+  if (m.mode === 'raw') { // JSON, RSS, plain text
+    const res = await timeout(net.fetch(m.url, { cache: 'no-store' }), 45000);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return clean(await res.text());
+  }
+  const w = pageWindow(false);
+  try {
+    let status = 200;
+    w.webContents.on('did-navigate', (_e, _u, code) => { status = code; });
+    await timeout(w.loadURL(m.url), 45000).catch(e => { if (!/ERR_ABORTED/.test(e.message)) throw e; });
+    await sleep((m.delay ?? 3) * 1000);
+    if (status >= 400) throw new Error('HTTP ' + status);
+    const r = await timeout(w.webContents.executeJavaScript(extract(m.include || [], m.exclude || [])), 15000);
+    if (!r.found) throw new Error('Selector matched nothing on the page');
+    return clean(r.text);
+  } finally { w.destroy(); }
+}
+
+async function check(id) {
+  const m = find(id);
+  if (!m) return;
+  try {
+    const text = await read(m);
+    if (!text) throw new Error('The page returned no text');
+    const now = Date.now();
+    if (find(id) !== m) return; // edited or deleted while checking
+    m.error = null; m.checkedAt = now;
+    if (m.text == null) m.text = text;
+    else if (text !== m.text) {
+      const changes = diff(m.text, text);
+      const alert = matches(m.condition, text, changes);
+      m.history = [{ at: now, old: m.text, text, alert }, ...(m.history || [])].slice(0, KEEP);
+      m.text = text; m.changedAt = now;
+      if (alert) {
+        m.unread = (m.unread || 0) + 1;
+        const added = changes.filter(c => c.t === 'add').map(c => c.s).slice(0, 3).join(' · ');
+        notify({ id, title: m.name, body: added || 'Content was removed from the page', url: m.url });
+        if (isHttp(m.webhook)) net.fetch(m.webhook, { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: m.name, url: m.url, added }) }).catch(() => {});
+      }
+    }
+  } catch (e) {
+    m.error = e.message; m.checkedAt = Date.now();
+  }
+}
+function enqueue(id) {
+  if (busy.has(id)) return;
+  busy.add(id); queue.push(id); save(); drain();
+}
+async function drain() {
+  if (working) return;
+  working = true;
+  while (queue.length) {
+    const id = queue.shift();
+    try { await check(id); } catch (e) { console.error(e); }
+    busy.delete(id); save();
+  }
+  working = false;
+}
+function tick() {
+  if (db.settings.paused) return;
+  const now = Date.now();
+  for (const m of db.monitors)
+    if (!m.paused && now - (m.checkedAt || 0) >= m.interval * 1000) enqueue(m.id);
+}
+
+// ---------- popup ----------
+function notify(a) {
+  alerts.unshift({ ...a, at: Date.now() });
+  alerts.length = Math.min(alerts.length, 4);
+  showToast(db.settings.sound);
+}
+function showToast(sound) {
+  const area = screen.getPrimaryDisplay().workArea;
+  const width = 390, height = Math.min(56 + alerts.length * 92, area.height - 24);
+  const bounds = { x: area.x + area.width - width - 12, y: area.y + area.height - height - 12, width, height };
+  const send = () => { toast.setBounds(bounds); toast.webContents.send('state', { alerts, sound }); toast.showInactive(); toast.moveTop(); };
+  if (toast && !toast.isDestroyed()) return toast.webContents.isLoading() ? undefined : send();
+  toast = new BrowserWindow({ ...bounds, show: false, frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true,
+    backgroundColor: '#12161d', webPreferences: { preload: path.join(__dirname, 'preload.js'), autoplayPolicy: 'no-user-gesture-required' } });
+  toast.setAlwaysOnTop(true, 'screen-saver');
+  toast.loadFile(path.join(UI, 'toast.html')).then(send);
+}
+function dismiss() { alerts.length = 0; if (toast && !toast.isDestroyed()) toast.hide(); }
+
+// ---------- app ----------
+function icon() {
+  return nativeImage.createFromPath(path.join(UI, 'icon.png'));
+}
+function show(id) {
+  if (!win || win.isDestroyed()) {
+    win = new BrowserWindow({ width: 1180, height: 760, minWidth: 900, minHeight: 560, title: 'PageWatch', icon: icon(),
+      backgroundColor: '#0b0e13', autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.js') } });
+    win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
+    win.loadFile(path.join(UI, 'index.html'), { hash: id || '' });
+  } else if (id) win.webContents.executeJavaScript(`location.hash=${JSON.stringify(id)}`);
+  win.show(); win.focus();
+}
+function applyStartup() {
+  if (process.platform === 'win32' && app.isPackaged)
+    app.setLoginItemSettings({ openAtLogin: db.settings.startup, args: ['--hidden'] });
+}
+
+async function pick(url) {
+  if (!isHttp(url)) throw new Error('Enter a full http(s) address first');
+  const w = pageWindow(true);
+  w.setTitle('PageWatch: select what to watch');
+  const script = fs.readFileSync(path.join(__dirname, 'picker.js'), 'utf8');
+  return new Promise(resolve => {
+    const inject = () => w.webContents.executeJavaScript(script).then(r => { resolve(r); w.destroy(); }).catch(() => {});
+    w.webContents.on('did-finish-load', inject);
+    w.on('closed', () => resolve(null));
+    w.loadURL(url).catch(() => {});
+  });
+}
+
+const actions = {
+  state: () => state(),
+  save(data) {
+    if (!isHttp(data.url)) throw new Error('The address must start with http:// or https://');
+    if (data.condition?.type === 'regex') new RegExp(data.condition.value);
+    const fields = {
+      name: String(data.name || '').trim() || new URL(data.url).hostname, url: data.url.trim(),
+      mode: data.mode === 'raw' ? 'raw' : 'page',
+      include: data.include || [], exclude: data.exclude || [],
+      interval: Math.max(MIN_SECONDS, Number(data.interval) || 600),
+      delay: Math.min(60, Math.max(0, Number(data.delay) || 0)),
+      condition: data.condition || { type: 'any' }, webhook: String(data.webhook || '').trim(),
+      tag: String(data.tag || '').trim(),
+    };
+    let m = find(data.id);
+    if (!m) { m = { id: require('crypto').randomUUID(), history: [], ...fields }; db.monitors.push(m); }
+    else {
+      const source = x => JSON.stringify([x.url, x.mode, x.include, x.exclude]);
+      const reset = source(m) !== source(fields);
+      m = Object.assign({}, m, fields, reset ? { text: null, error: null } : {});
+      db.monitors[db.monitors.findIndex(x => x.id === m.id)] = m;
+    }
+    m.checkedAt = 0;
+    busy.delete(m.id);
+    enqueue(m.id);
+    return m.id;
+  },
+  remove(id) { db.monitors = db.monitors.filter(m => m.id !== id); save(); },
+  pause(id) { const m = find(id); if (m) m.paused = !m.paused; save(); },
+  check(id) { enqueue(id); },
+  checkAll() { db.monitors.filter(m => !m.paused).forEach(m => enqueue(m.id)); },
+  seen(id) { const m = find(id); if (m && m.unread) { m.unread = 0; save(); } },
+  clearHistory(id) { const m = find(id); if (m) { m.history = []; m.unread = 0; } save(); },
+  diff: ({ a, b }) => diff(a, b),
+  pick,
+  settings(s) { Object.assign(db.settings, s); applyStartup(); save(); },
+  open(url) { if (isHttp(url)) shell.openExternal(url); },
+  test() { notify({ title: 'Test alert', body: 'Popups are working on this PC.' }); },
+  openAlert(a) { dismiss(); show(a.id); if (a.url) actions.open(a.url); },
+  dismiss,
+  async export() {
+    const r = await dialog.showSaveDialog(win, { defaultPath: 'pagewatch-backup.json' });
+    if (r.filePath) fs.writeFileSync(r.filePath, JSON.stringify(db.monitors, null, 2));
+  },
+  async import() {
+    const r = await dialog.showOpenDialog(win, { filters: [{ name: 'JSON', extensions: ['json'] }], properties: ['openFile'] });
+    if (!r.filePaths[0]) return;
+    const list = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
+    if (!Array.isArray(list)) throw new Error('Not a PageWatch backup');
+    for (const m of list)
+      if (m && m.id && isHttp(m.url) && !find(m.id)) db.monitors.push({ history: [], interval: 600, ...m });
+    save();
+  },
+};
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', () => show());
+  app.on('before-quit', () => { quitting = true; });
+  app.on('window-all-closed', () => {}); // keeps running in the tray
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(null);
+    load();
+    ipcMain.handle('pw', (e, name, arg) => {
+      if (!e.senderFrame.url.startsWith('file:') || !Object.hasOwn(actions, name)) throw new Error('Not allowed');
+      return actions[name](arg);
+    });
+    const watch = session.fromPartition('persist:watch');
+    watch.setUserAgent(watch.getUserAgent().replace(/ (Electron|pagewatch|PageWatch)\/\S+/g, ''));
+    watch.setPermissionRequestHandler((_w, _p, cb) => cb(false));
+    watch.on('will-download', e => e.preventDefault());
+    tray = new Tray(icon().resize({ width: 16, height: 16 }));
+    tray.setToolTip('PageWatch');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'Open PageWatch', click: () => show() },
+      { label: 'Check all now', click: () => actions.checkAll() },
+      { label: 'Quit', click: () => app.quit() },
+    ]));
+    tray.on('click', () => show());
+    applyStartup();
+    if (!process.argv.includes('--hidden')) show();
+    setInterval(tick, 5000);
+    tick();
+  });
+}

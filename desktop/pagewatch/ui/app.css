@@ -1,0 +1,48 @@
+:root{color-scheme:dark;--bg:#0b0e13;--panel:#12161d;--card:#181d27;--line:#262d3a;--text:#e8edf4;--muted:#8b97a8;--accent:#2dd4bf;--red:#fb7185;--amber:#fbbf24}
+*{box-sizing:border-box}
+body{margin:0;display:flex;height:100vh;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+aside{width:280px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:10px;padding:16px}
+main{flex:1;overflow:auto;padding:28px 36px}
+.brand{font-weight:700;font-size:18px;display:flex;gap:10px;align-items:center}
+nav{flex:1;overflow:auto;display:flex;flex-direction:column;gap:4px}
+footer{border-top:1px solid var(--line);padding-top:10px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 12px}
+button{cursor:pointer}button:hover{border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.primary{background:var(--accent);border-color:var(--accent);color:#04201c;font-weight:600}
+.danger{color:var(--red)}.ghost{color:var(--accent);margin-bottom:10px}
+.item{display:flex;gap:10px;align-items:center;text-align:left;background:none;border-color:transparent;flex:none}
+.item.active{background:var(--card);border-color:var(--line)}
+.item span{flex:1;min-width:0;display:block}.item b,.item small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+small,.muted,footer{color:var(--muted)}
+em{font-style:normal;background:var(--accent);color:#04201c;border-radius:20px;padding:0 8px;font-weight:700}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px currentColor;color:var(--accent);flex:none;display:inline-block}
+.dot.paused{background:var(--muted);color:transparent}.dot.error{background:var(--red);color:var(--red)}
+.dot.checking{background:var(--amber);color:var(--amber);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.3}}@media (prefers-reduced-motion:reduce){.dot.checking{animation:none}}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.row.end{justify-content:flex-end}
+.check{display:flex;gap:8px;align-items:center}
+h1{margin:0 0 2px;font-size:24px}h2{font-size:16px;margin:22px 0 10px}
+a{color:var(--accent);word-break:break-all}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.tile small,.tile b{display:block}.tile b{font-size:18px}.tile b::first-letter{text-transform:uppercase}
+details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:10px}
+summary{cursor:pointer}summary small{margin-left:12px}
+.add,.del{padding:2px 10px;border-radius:6px;margin-top:4px;white-space:pre-wrap;word-break:break-word}
+.add{background:#2dd4bf1f;color:#99f6e4}.del{background:#fb71851f;color:#fecdd3}
+pre{white-space:pre-wrap;max-height:320px;overflow:auto;color:var(--muted)}
+.error{color:var(--red)}
+.empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--muted)}
+.empty h1{color:var(--text)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;width:620px;padding:22px}
+dialog::backdrop{background:#000a}
+label{display:block;margin-bottom:10px;color:var(--muted)}
+label input,label select,label textarea{display:block;width:100%;margin-top:4px;color:var(--text)}
+label.check input{width:auto;display:inline;margin:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+body.toast{display:block;background:var(--panel);border:1px solid var(--accent);padding:10px;overflow:auto}
+.toast header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.toast header b{display:flex;gap:8px;align-items:center}.toast header button{padding:3px 10px}
+.alert{display:block;width:100%;height:84px;margin-bottom:8px;text-align:left;overflow:hidden}
+.alert b,.alert span,.alert small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
