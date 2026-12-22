@@ -101,10 +101,10 @@ $('#pick').onclick = async () => {
 };
 $('#add').onclick = () => edit();
 $('#search').oninput = renderList;
-for (const k of ['paused', 'sound', 'startup']) $('#' + k).onchange = e => pw.call('settings', { [k]: e.target.checked });
+for (const k of ['paused', 'sound', 'popup', 'startup']) $('#' + k).onchange = e => pw.call('settings', { [k]: e.target.checked });
 for (const k of ['test', 'checkAll', 'export', 'import']) $('#' + k).onclick = () => pw.call(k).catch(err => alert(err.message));
 
-const apply = s => { state = s; for (const k of ['paused', 'sound', 'startup']) $('#' + k).checked = !!s.settings[k]; render(); };
+const apply = s => { state = s; for (const k of ['paused', 'sound', 'popup', 'startup']) $('#' + k).checked = !!s.settings[k]; render(); };
 pw.onState(apply);
 pw.call('state').then(s => { apply(s); if (!current && s.monitors[0]) select(s.monitors[0].id); });
 setInterval(render, 30000);

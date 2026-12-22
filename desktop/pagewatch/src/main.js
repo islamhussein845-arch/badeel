@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, Tray, Menu, ipcMain, shell, session, nativeImage, screen, dialog, net } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, shell, session, nativeImage, screen, dialog, net, Notification } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { clean, diff, matches } = require('./core');
@@ -7,7 +7,8 @@ const { clean, diff, matches } = require('./core');
 const UI = path.join(__dirname, '..', 'ui');
 const MIN_SECONDS = 30, KEEP = 50;
 let db, dbFile, win, tray, toast, quitting = false;
-const busy = new Set(), queue = [], alerts = [];
+const AUMID = 'com.pagewatch.app';
+const busy = new Set(), queue = [], alerts = [], shown = new Set();
 let working = false;
 
 const defaults = () => ({ settings: { sound: true, startup: true, paused: false }, monitors: [] });
@@ -118,11 +119,34 @@ function tick() {
     if (!m.paused && now - (m.checkedAt || 0) >= m.interval * 1000) enqueue(m.id);
 }
 
-// ---------- popup ----------
+// ---------- alerts ----------
+// Windows only shows toasts for apps that have a Start menu shortcut carrying their app ID.
+function registerToasts() {
+  if (process.platform !== 'win32') return;
+  app.setAppUserModelId(AUMID);
+  if (!app.isPackaged) return;
+  const link = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'PageWatch.lnk');
+  shell.writeShortcutLink(link, fs.existsSync(link) ? 'replace' : 'create',
+    { target: process.execPath, appUserModelId: AUMID, description: 'PageWatch' });
+}
+function windowsNotify(a, fallback) {
+  if (!Notification.isSupported()) return fallback();
+  const n = new Notification({ title: a.title, body: a.body, icon: path.join(UI, 'icon.png'), silent: !db.settings.sound });
+  shown.add(n); // a collected notification loses its click handler
+  if (shown.size > 20) shown.delete(shown.values().next().value);
+  n.on('click', () => actions.openAlert(a));
+  n.on('failed', fallback);
+  n.show();
+}
 function notify(a) {
+  const extra = db.settings.popup;
+  windowsNotify(a, () => { if (!extra) popup(a, db.settings.sound); });
+  if (extra) popup(a, false);
+}
+function popup(a, sound) {
   alerts.unshift({ ...a, at: Date.now() });
   alerts.length = Math.min(alerts.length, 4);
-  showToast(db.settings.sound);
+  showToast(sound);
 }
 function showToast(sound) {
   const area = screen.getPrimaryDisplay().workArea;
@@ -231,6 +255,7 @@ else {
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
     load();
+    try { registerToasts(); } catch (e) { console.error(e); }
     ipcMain.handle('pw', (e, name, arg) => {
       if (!e.senderFrame.url.startsWith('file:') || !Object.hasOwn(actions, name)) throw new Error('Not allowed');
       return actions[name](arg);

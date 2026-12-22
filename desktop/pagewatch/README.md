@@ -10,4 +10,6 @@ Unzip `PageWatch-win32-x64.zip`, open the folder, run `PageWatch.exe`. Closing t
     npm start
     npm run build
 
+Alerts are Windows notifications. If none appear, check Settings > System > Notifications (PageWatch on, Do not disturb off), or turn on "Extra on-screen popup".
+
 Data is stored in `%APPDATA%\PageWatch\pagewatch.json`. PDF monitoring and email alerts are not included.
