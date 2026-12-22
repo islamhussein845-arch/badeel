@@ -14,3 +14,6 @@ Unzip `PageWatch-win32-x64.zip`, open the folder, run `PageWatch.exe`. Closing t
 Alerts are Windows notifications. If none appear, check Settings > System > Notifications (PageWatch on, Do not disturb off), or turn on "Extra on-screen popup".
 
 Data is stored in `%APPDATA%\PageWatch\pagewatch.json`. PDF monitoring and email alerts are not included.
+
+## Personal fonts and sound
+`ui/personal/` is ignored by git. Put your own licensed font files (names in `ui/fonts.js`) and `sound.mp3` there before `npm run build`; without them the free fonts and the built-in chime are used.

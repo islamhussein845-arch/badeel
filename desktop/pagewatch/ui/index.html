@@ -55,13 +55,18 @@
 
 <dialog id="settings" aria-labelledby="settingsTitle">
   <h2 id="settingsTitle">Settings</h2>
-  <div class="theme" role="radiogroup" aria-labelledby="themeName"><span id="themeName">Theme</span><div>
-    <label><input type="radio" name="theme" value="system">System</label><label><input type="radio" name="theme" value="light">Light</label><label><input type="radio" name="theme" value="dark">Dark</label>
-  </div></div>
-  <label class="switch"><span>Pause all monitors</span><input type="checkbox" id="paused"></label>
-  <label class="switch"><span>Alert sound</span><input type="checkbox" id="sound"></label>
-  <label class="switch"><span>Extra on-screen popup<small>Shown on top of the Windows notification</small></span><input type="checkbox" id="popup"></label>
-  <label class="switch"><span>Start with Windows</span><input type="checkbox" id="startup"></label>
+  <div class="scroll">
+    <h3>Alerts</h3>
+    <label class="pick">Alert sound<select id="tone"></select></label>
+    <label class="switch"><span>Extra on-screen popup<small>Shown on top of the Windows notification</small></span><input type="checkbox" id="popup"></label>
+    <label class="switch"><span>Pause all monitors</span><input type="checkbox" id="paused"></label>
+    <label class="switch"><span>Start with Windows</span><input type="checkbox" id="startup"></label>
+    <h3>Look</h3>
+    <div class="theme" role="radiogroup" aria-labelledby="themeName"><span id="themeName">Theme</span><div>
+      <label><input type="radio" name="theme" value="system">System</label><label><input type="radio" name="theme" value="light">Light</label><label><input type="radio" name="theme" value="dark">Dark</label>
+    </div></div>
+    <div id="fonts"></div>
+  </div>
   <div class="actions split"><button id="test">Test alert</button><button id="export">Export</button><button id="import">Import</button><button class="primary" data-close>Done</button></div>
 </dialog>
 
@@ -69,5 +74,6 @@
   <h2 id="askText"></h2>
   <div class="actions"><button data-close>Cancel</button><button id="askYes" class="danger"></button></div>
 </dialog>
+<script src="fonts.js"></script>
 <script src="glyph.js"></script>
 <script src="app.js"></script>

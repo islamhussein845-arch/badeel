@@ -5,18 +5,30 @@ const el = (tag, { data, ...props } = {}, ...kids) => {
   e.append(...kids.filter(k => k != null && k !== false));
   return e;
 };
+// Two layers: a translucent shape behind a thin line.
 const ICONS = {
-  plus: 'M8 3v10M3 8h10', refresh: 'M13 8a5 5 0 1 1-1.5-3.5M13 2.5V5h-2.5', pause: 'M6 3.5v9M10 3.5v9', play: 'M5 3.5 12 8l-7 4.5z',
-  sliders: 'M2.5 5h6M12 5h1.5M2.5 11H4M7.5 11h6M10.2 3.3a1.7 1.7 0 1 0 .01 0M5.8 9.3a1.7 1.7 0 1 0 .01 0',
-  edit: 'M3 13l.6-2.6L10.8 3.2l2 2L5.6 12.4z', copy: 'M6 6h7v7H6zM10 6V3H3v7h3', trash: 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5 5 13h6l.5-8.5',
-  open: 'M6 4H3v9h9v-3M8.5 3H13v4.5M13 3 7.5 8.5', pointer: 'M3 3l4 10 1.6-4.4L13 7z', clear: 'M3 4h10M3 8h6M3 12h4M10.5 9.5l3 3M13.5 9.5l-3 3',
+  plus: ['M8 1.5a6.5 6.5 0 1 0 .01 0z', 'M8 5v6M5 8h6'],
+  refresh: ['M8 4.6a3.4 3.4 0 1 0 .01 0z', 'M13.5 8A5.5 5.5 0 1 1 11.6 3.8M12 1.5v2.7H9.3'],
+  pause: ['M3.5 3h3.5v10H3.5zM9 3h3.5v10H9z', 'M5.2 3v10M10.8 3v10'],
+  play: ['M6 2 14.5 8 6 14z', 'M3.5 2.8 11 8l-7.5 5.2z'],
+  sliders: ['M10.5 1.8a3 3 0 1 0 .01 0zM5.5 8.2a3 3 0 1 0 .01 0z', 'M2 4.8h5.5M13.5 4.8H14M2 11.2h.5M8.5 11.2H14'],
+  edit: ['M2 9.5h12V14H2z', 'M3 11.5l.6-2.7 6.8-6.8 2.1 2.1-6.8 6.8z'],
+  copy: ['M2 2h8.5v8.5H2z', 'M5.5 5.5H14V14H5.5z'],
+  trash: ['M4 5h8l-.7 9H4.7z', 'M2.5 4.5h11M6 4.5V2.3h4v2.2M6.6 7.3v4M9.4 7.3v4'],
+  open: ['M2 5h9v9H2z', 'M9 2h5v5M14 2 7 9'],
+  pointer: ['M7 2h7v7a5 5 0 0 1-3 4.5L7 8z', 'M2.5 2.5l4.2 10.8 1.7-4.6 4.7-1.7z'],
+  clear: ['M8 8h6.5v6.5H8z', 'M2 3.5h11M2 7h6M2 10.5h3.5M9.7 9.7l3.1 3.1M12.8 9.7l-3.1 3.1'],
 };
 function icon(name) {
-  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 16 16');
   svg.setAttribute('aria-hidden', 'true');
-  p.setAttribute('d', ICONS[name]);
-  svg.append(p);
+  ICONS[name].forEach((d, i) => {
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', d);
+    if (!i) p.setAttribute('class', 'glass');
+    svg.append(p);
+  });
   return svg;
 }
 document.querySelectorAll('[data-icon]').forEach(b => b.prepend(icon(b.dataset.icon)));
@@ -127,7 +139,8 @@ function clock() {
   if (!m || !$('#count')) return;
   const s = status(m), total = m.interval * 1000, left = Math.max(0, (m.checkedAt || 0) + total - Date.now());
   const sec = Math.ceil(left / 1000), two = n => String(n).padStart(2, '0'), h = Math.floor(sec / 3600);
-  $('#count').textContent = s === 'paused' ? '--:--' : s === 'checking' ? '00:00' : (h ? h + ':' : '') + two(Math.floor(sec / 60) % 60) + ':' + two(sec % 60);
+  const time = s === 'paused' ? '--:--' : s === 'checking' ? '00:00' : (h ? h + ':' : '') + two(Math.floor(sec / 60) % 60) + ':' + two(sec % 60);
+  $('#count').replaceChildren(...[...time].map(c => el('span', { textContent: c, className: c === ':' ? 'colon' : '' }))); // fixed widths stop it jittering
   const lit = s === 'paused' ? 0 : s === 'checking' ? DOTS : Math.floor((1 - left / total) * DOTS);
   [...$('#dots').children].forEach((d, i) => d.classList.toggle('on', i < lit));
   document.querySelectorAll('[data-ago]').forEach(e => { e.textContent = ago(m[e.dataset.ago]); });
@@ -177,12 +190,33 @@ document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.clo
 $('#add').onclick = () => edit();
 $('#openSettings').onclick = () => $('#settings').showModal();
 $('#search').oninput = renderList;
-const TOGGLES = ['paused', 'sound', 'popup', 'startup'];
+const TOGGLES = ['paused', 'popup', 'startup'];
+$('#tone').onchange = async e => {
+  const tone = e.target.value;
+  await pw.call('settings', tone === 'off' ? { sound: false } : { sound: true, tone });
+  pw.call('playSound');
+};
+function renderSettings(s) {
+  for (const k of TOGGLES) $('#' + k).checked = !!s.settings[k];
+  $(`[name=theme][value=${s.settings.theme || 'dark'}]`).checked = true;
+  if (!$('#tone').options.length) { // the choices never change while the app runs
+    const tones = [...(s.personal.includes('sound.mp3') ? [['gta', 'GTA V Online']] : []), ['chime', 'PageWatch chime'], ['off', 'Off']];
+    $('#tone').append(...tones.map(([value, textContent]) => el('option', { value, textContent })));
+    $('#fonts').append(...Object.entries(FONTS).map(([role, f]) => {
+      const pick = el('select', { name: role, onchange: () => pw.call('settings', { fonts: { ...state.settings.fonts, [role]: pick.value } }) },
+        ...fontChoices(role, s.personal).map(n => el('option', { value: n, textContent: n })));
+      return el('label', { className: 'pick' }, f.name, pick);
+    }));
+  }
+  $('#tone').value = s.settings.sound ? s.settings.tone || $('#tone').options[0].value : 'off';
+  for (const role of Object.keys(FONTS)) $(`#fonts [name=${role}]`).value = fontFor(role, s);
+  applyFonts(s);
+}
 for (const k of TOGGLES) $('#' + k).onchange = e => pw.call('settings', { [k]: e.target.checked });
 document.querySelectorAll('[name=theme]').forEach(r => { r.onchange = () => pw.call('settings', { theme: r.value }); });
 for (const k of ['test', 'checkAll', 'export', 'import']) $('#' + k).onclick = () => pw.call(k).catch(err => ask(err.message.replace(/^.*?Error: /, ''), 'OK', () => {}));
 
-const apply = s => { state = s; for (const k of TOGGLES) $('#' + k).checked = !!s.settings[k]; $(`[name=theme][value=${s.settings.theme || 'dark'}]`).checked = true; render(); };
+const apply = s => { state = s; renderSettings(s); render(); };
 pw.onState(apply);
 pw.call('state').then(s => { apply(s); if (!current && s.monitors[0]) select(s.monitors[0].id); });
 setInterval(clock, 1000);

@@ -6,7 +6,7 @@ const { clean, diff, matches } = require('./core');
 
 const UI = path.join(__dirname, '..', 'ui');
 const MIN_SECONDS = 30, KEEP = 50;
-let db, dbFile, win, tray, toast, quitting = false;
+let db, dbFile, win, tray, toast, player, playerReady, quitting = false;
 const AUMID = 'com.pagewatch.app';
 const busy = new Set(), queue = [], alerts = [], shown = new Set();
 let working = false;
@@ -25,7 +25,8 @@ function save() {
   fs.renameSync(dbFile + '.tmp', dbFile);
   if (win && !win.isDestroyed()) win.webContents.send('state', state());
 }
-const state = () => ({ ...db, checking: [...busy] });
+const personal = (() => { try { return fs.readdirSync(path.join(UI, 'personal')); } catch { return []; } })();
+const state = () => ({ ...db, checking: [...busy], personal });
 const find = id => db.monitors.find(m => m.id === id);
 const isHttp = u => /^https?:\/\//i.test(u || '');
 
@@ -131,7 +132,7 @@ function registerToasts() {
 }
 function windowsNotify(a, fallback) {
   if (!Notification.isSupported()) return fallback();
-  const n = new Notification({ title: a.title, body: a.body, icon: path.join(UI, 'icon.png'), silent: !db.settings.sound });
+  const n = new Notification({ title: a.title, body: a.body, icon: path.join(UI, 'icon.png'), silent: true }); // the app plays its own sound
   shown.add(n); // a collected notification loses its click handler
   if (shown.size > 20) shown.delete(shown.values().next().value);
   n.on('click', () => actions.openAlert(a));
@@ -140,22 +141,34 @@ function windowsNotify(a, fallback) {
 }
 function notify(a) {
   const extra = db.settings.popup;
-  windowsNotify(a, () => { if (!extra) popup(a, db.settings.sound); });
-  if (extra) popup(a, false);
+  windowsNotify(a, () => { if (!extra) popup(a); });
+  if (extra) popup(a);
+  playSound();
 }
-function popup(a, sound) {
+async function playSound() {
+  if (!db.settings.sound) return;
+  const tone = db.settings.tone !== 'chime' && personal.includes('sound.mp3') ? 'gta' : 'chime';
+  if (!player || player.isDestroyed()) {
+    player = new BrowserWindow({ show: false, width: 200, height: 100, skipTaskbar: true,
+      webPreferences: { preload: path.join(__dirname, 'preload.js'), autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false } });
+    playerReady = player.loadFile(path.join(UI, 'player.html'));
+  }
+  await playerReady;
+  player.webContents.send('state', { tone });
+}
+function popup(a) {
   alerts.unshift({ ...a, at: Date.now() });
   alerts.length = Math.min(alerts.length, 4);
-  showToast(sound);
+  showToast();
 }
-function showToast(sound) {
+function showToast() {
   const area = screen.getPrimaryDisplay().workArea;
   const width = 390, height = Math.min(56 + alerts.length * 92, area.height - 24);
   const bounds = { x: area.x + area.width - width - 12, y: area.y + area.height - height - 12, width, height };
-  const send = () => { toast.setBounds(bounds); toast.webContents.send('state', { alerts, sound }); toast.showInactive(); toast.moveTop(); };
+  const send = () => { toast.setBounds(bounds); toast.webContents.send('state', { alerts }); toast.showInactive(); toast.moveTop(); };
   if (toast && !toast.isDestroyed()) return toast.webContents.isLoading() ? undefined : send();
   toast = new BrowserWindow({ ...bounds, show: false, frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true,
-    backgroundColor: paper(), webPreferences: { preload: path.join(__dirname, 'preload.js'), autoplayPolicy: 'no-user-gesture-required' } });
+    backgroundColor: paper(), webPreferences: { preload: path.join(__dirname, 'preload.js') } });
   toast.setAlwaysOnTop(true, 'screen-saver');
   toast.loadFile(path.join(UI, 'toast.html')).then(send);
 }
@@ -239,6 +252,7 @@ const actions = {
   diff: ({ a, b }) => diff(a, b),
   pick,
   settings(s) { Object.assign(db.settings, s); applyTheme(); applyStartup(); save(); },
+  playSound,
   open(url) { if (isHttp(url)) shell.openExternal(url); },
   test() { notify({ title: 'Test alert', body: 'Popups are working on this PC.' }); },
   openAlert(a) { dismiss(); show(a.id); if (a.url) actions.open(a.url); },
