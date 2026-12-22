@@ -1,6 +1,7 @@
 # PageWatch
 
-A personal, local page-change monitor for Windows. Dark UI, popup alerts, no account.
+A personal, local page-change monitor for Windows. Dark dot-matrix UI inspired by Nothing OS (unaffiliated), Windows notifications, no account.
+Fonts: Doto, Geist and Geist Mono (SIL Open Font License, see `ui/fonts`).
 
 ## Run the packaged app
 Unzip `PageWatch-win32-x64.zip`, open the folder, run `PageWatch.exe`. Closing the window keeps it in the tray.

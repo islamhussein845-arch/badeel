@@ -155,7 +155,7 @@ function showToast(sound) {
   const send = () => { toast.setBounds(bounds); toast.webContents.send('state', { alerts, sound }); toast.showInactive(); toast.moveTop(); };
   if (toast && !toast.isDestroyed()) return toast.webContents.isLoading() ? undefined : send();
   toast = new BrowserWindow({ ...bounds, show: false, frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true,
-    backgroundColor: '#12161d', webPreferences: { preload: path.join(__dirname, 'preload.js'), autoplayPolicy: 'no-user-gesture-required' } });
+    backgroundColor: '#000000', webPreferences: { preload: path.join(__dirname, 'preload.js'), autoplayPolicy: 'no-user-gesture-required' } });
   toast.setAlwaysOnTop(true, 'screen-saver');
   toast.loadFile(path.join(UI, 'toast.html')).then(send);
 }
@@ -168,7 +168,8 @@ function icon() {
 function show(id) {
   if (!win || win.isDestroyed()) {
     win = new BrowserWindow({ width: 1180, height: 760, minWidth: 900, minHeight: 560, title: 'PageWatch', icon: icon(),
-      backgroundColor: '#0b0e13', autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.js') } });
+      backgroundColor: '#000000', autoHideMenuBar: true,
+      titleBarStyle: 'hidden', titleBarOverlay: { color: '#000000', symbolColor: '#ffffff', height: 36 }, webPreferences: { preload: path.join(__dirname, 'preload.js') } });
     win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
     win.loadFile(path.join(UI, 'index.html'), { hash: id || '' });
   } else if (id) win.webContents.executeJavaScript(`location.hash=${JSON.stringify(id)}`);
@@ -264,7 +265,7 @@ else {
     watch.setUserAgent(watch.getUserAgent().replace(/ (Electron|pagewatch|PageWatch)\/\S+/g, ''));
     watch.setPermissionRequestHandler((_w, _p, cb) => cb(false));
     watch.on('will-download', e => e.preventDefault());
-    tray = new Tray(icon().resize({ width: 16, height: 16 }));
+    tray = new Tray(nativeImage.createFromPath(path.join(UI, 'tray.png')));
     tray.setToolTip('PageWatch');
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: 'Open PageWatch', click: () => show() },

@@ -3,56 +3,68 @@
 <title>PageWatch</title>
 <link rel="stylesheet" href="app.css">
 <body>
+<div class="drag"></div>
 <aside>
-  <div class="brand"><i class="dot"></i>PageWatch</div>
-  <button id="add" class="primary">+ New monitor</button>
-  <input id="search" type="search" placeholder="Search name or tag">
-  <nav id="list"></nav>
+  <div class="brand"><i></i>PageWatch</div>
+  <button id="add" class="primary" data-icon="plus">New monitor</button>
+  <input id="search" type="search" placeholder="Search name or tag" aria-label="Search monitors">
+  <nav id="list" aria-label="Monitors"></nav>
   <footer>
-    <label class="check"><input type="checkbox" id="paused"> Pause all</label>
-    <label class="check"><input type="checkbox" id="sound"> Alert sound</label>
-    <label class="check"><input type="checkbox" id="popup"> Extra on-screen popup</label>
-    <label class="check"><input type="checkbox" id="startup"> Start with Windows</label>
-    <div class="row"><button id="test">Test alert</button><button id="checkAll">Check all</button></div>
-    <div class="row"><button id="export">Export</button><button id="import">Import</button></div>
+    <button id="checkAll" data-icon="refresh">Check all</button>
+    <button id="openSettings" data-icon="sliders">Settings</button>
   </footer>
 </aside>
-<main id="main"></main>
+<main id="main"><div id="top"></div><div id="log"></div></main>
 
-<dialog id="editor">
+<dialog id="editor" aria-labelledby="formTitle">
   <form method="dialog" id="form">
     <h2 id="formTitle">New monitor</h2>
-    <label>Page address<input name="url" type="url" required placeholder="https://..."></label>
-    <div class="grid">
-      <label>Name<input name="name" placeholder="Optional"></label>
-      <label>Tag<input name="tag" placeholder="Optional"></label>
-    </div>
-    <div class="grid">
-      <label>Source<select name="mode"><option value="page">Web page (runs scripts)</option><option value="raw">Raw text: JSON, RSS, XML</option></select></label>
-      <label>Check every<select name="interval">
-        <option value="30">30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option>
-        <option value="600" selected>10 minutes</option><option value="1800">30 minutes</option><option value="3600">1 hour</option>
-        <option value="21600">6 hours</option><option value="86400">1 day</option></select></label>
-    </div>
-    <div class="pageOnly">
-      <label>Watch these parts (CSS selectors, one per line; empty means the whole page)<textarea name="include" rows="3"></textarea></label>
-      <button type="button" id="pick" class="ghost">Select on the page</button>
+    <div class="fields">
+      <label>Page address<input name="url" type="url" required placeholder="https://"></label>
       <div class="grid">
-        <label>Ignore these parts<textarea name="exclude" rows="2"></textarea></label>
-        <label>Wait after loading (seconds)<input name="delay" type="number" min="0" max="60" value="3"></label>
+        <label>Name<input name="name" placeholder="Uses the site name if empty"></label>
+        <label>Tag<input name="tag" placeholder="Optional"></label>
+        <label>Source<select name="mode"><option value="page">Web page</option><option value="raw">Raw text: JSON, RSS, XML</option></select></label>
+        <label>Check every<select name="interval">
+          <option value="30">30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option>
+          <option value="600" selected>10 minutes</option><option value="1800">30 minutes</option><option value="3600">1 hour</option>
+          <option value="21600">6 hours</option><option value="86400">1 day</option></select></label>
       </div>
+      <div class="pageOnly">
+        <label>Parts to watch<textarea name="include" rows="2" placeholder="Whole page"></textarea></label>
+        <div class="hint"><span>One CSS selector per line, or point at them.</span><button type="button" id="pick" data-icon="pointer">Select on the page</button></div>
+        <div class="grid">
+          <label>Parts to ignore<textarea name="exclude" rows="2" placeholder="None"></textarea></label>
+          <label>Wait after loading (seconds)<input name="delay" type="number" min="0" max="60" value="3"></label>
+        </div>
+      </div>
+      <div class="grid">
+        <label>Alert me when<select name="ctype">
+          <option value="any">Anything changes</option><option value="added">New text includes</option>
+          <option value="contains">Page contains</option><option value="not_contains">Page no longer contains</option>
+          <option value="below">A number is below</option><option value="above">A number is above</option>
+          <option value="regex">Matches a regular expression</option></select></label>
+        <label id="valueField">Value<input name="cvalue"></label>
+      </div>
+      <label>Webhook<input name="webhook" type="url" placeholder="Optional. Receives a POST on each alert"></label>
     </div>
-    <div class="grid">
-      <label>Alert me when<select name="ctype">
-        <option value="any">Anything changes</option><option value="added">New text includes</option>
-        <option value="contains">Page contains</option><option value="not_contains">Page no longer contains</option>
-        <option value="below">A number is below</option><option value="above">A number is above</option>
-        <option value="regex">Matches a regular expression</option></select></label>
-      <label>Value<input name="cvalue"></label>
-    </div>
-    <label>Webhook (optional, receives a POST on each alert)<input name="webhook" type="url"></label>
-    <p id="formError" class="error"></p>
-    <div class="row end"><button type="button" id="cancel">Cancel</button><button class="primary" value="ok">Save monitor</button></div>
+    <p id="formError" class="error" role="alert"></p>
+    <div class="actions"><button type="button" data-close>Cancel</button><button class="primary" value="ok">Save monitor</button></div>
   </form>
 </dialog>
+
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <h2 id="settingsTitle">Settings</h2>
+  <label class="switch"><span>Pause all monitors</span><input type="checkbox" id="paused"></label>
+  <label class="switch"><span>Alert sound</span><input type="checkbox" id="sound"></label>
+  <label class="switch"><span>Extra on-screen popup<small>Shown on top of the Windows notification</small></span><input type="checkbox" id="popup"></label>
+  <label class="switch"><span>Start with Windows</span><input type="checkbox" id="startup"></label>
+  <div class="actions split"><button id="test">Test alert</button><button id="export">Export</button><button id="import">Import</button><button class="primary" data-close>Done</button></div>
+</dialog>
+
+<dialog id="ask" aria-labelledby="askText">
+  <h2 id="askText"></h2>
+  <div class="actions"><button data-close>Cancel</button><button id="askYes" class="danger"></button></div>
+</dialog>
+<script src="glyph.js"></script>
 <script src="app.js"></script>

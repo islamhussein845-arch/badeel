@@ -2,12 +2,12 @@
 new Promise(done => {
   const picked = new Map();
   const bar = document.createElement('div');
-  bar.style.cssText = 'position:fixed;z-index:2147483647;left:50%;bottom:16px;transform:translateX(-50%);background:#0e1116;color:#e8edf4;font:14px Segoe UI,sans-serif;padding:10px 14px;border-radius:12px;border:1px solid #2dd4bf;display:flex;gap:10px;align-items:center;box-shadow:0 8px 30px #000a';
+  bar.style.cssText = 'position:fixed;z-index:2147483647;left:50%;bottom:16px;transform:translateX(-50%);background:#000;color:#fff;font:14px Segoe UI,sans-serif;padding:8px 8px 8px 18px;border-radius:99px;border:1px solid #2e2e2e;display:flex;gap:10px;align-items:center;white-space:nowrap';
   const label = document.createElement('span');
   const button = (text, bg, fn) => {
     const b = document.createElement('button');
     b.textContent = text;
-    b.style.cssText = `background:${bg};color:#06110f;border:0;border-radius:8px;padding:6px 14px;cursor:pointer;font-weight:600`;
+    b.style.cssText = `background:${bg};color:${bg === '#fff' ? '#000' : '#fff'};border:0;border-radius:99px;padding:8px 16px;cursor:pointer;font-weight:600`;
     b.onclick = fn;
     return b;
   };
@@ -27,14 +27,14 @@ new Promise(done => {
   const over = e => {
     if (hover && !picked.has(hover)) hover.style.outline = '';
     hover = bar.contains(e.target) ? null : e.target;
-    if (hover && !picked.has(hover)) hover.style.outline = '2px dashed #2dd4bf';
+    if (hover && !picked.has(hover)) hover.style.outline = '2px dashed #f0323c';
   };
   const click = e => {
     if (bar.contains(e.target)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     const el = e.target;
     if (picked.has(el)) { picked.delete(el); el.style.outline = ''; }
-    else { picked.set(el, selector(el)); el.style.outline = '3px solid #2dd4bf'; }
+    else { picked.set(el, selector(el)); el.style.outline = '3px solid #f0323c'; }
     count();
   };
   const finish = value => {
@@ -45,7 +45,7 @@ new Promise(done => {
   };
   document.addEventListener('mouseover', over, true);
   document.addEventListener('click', click, true);
-  bar.append(label, button('Use selection', '#2dd4bf', () => finish([...picked.values()])), button('Cancel', '#94a3b8', () => finish(null)));
+  bar.append(label, button('Use selection', '#fff', () => finish([...picked.values()])), button('Cancel', '#1f1f1f', () => finish(null)));
   count();
   document.body.append(bar);
 })
