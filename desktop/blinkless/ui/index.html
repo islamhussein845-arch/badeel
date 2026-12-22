@@ -1,11 +1,11 @@
 <!doctype html><html lang="en"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
-<title>PageWatch</title>
+<title>Blinkless</title>
 <link rel="stylesheet" href="app.css">
 <body>
 <div class="drag"></div>
 <aside>
-  <div class="brand"><i></i>PageWatch</div>
+  <picture class="brand"><source srcset="brand/blinkless-wordmark-white.svg" media="(prefers-color-scheme: dark)"><img src="brand/blinkless-wordmark-black.svg" alt="Blinkless"></picture>
   <button id="add" class="primary" data-icon="plus">New monitor</button>
   <input id="search" type="search" placeholder="Search name or tag" aria-label="Search monitors">
   <nav id="list" aria-label="Monitors"></nav>
@@ -73,9 +73,11 @@
 <dialog id="viewer" aria-label="Screenshot"><div class="scroll"><img alt=""></div><div class="actions"><button class="primary" data-close>Close</button></div></dialog>
 
 <dialog id="ask" aria-labelledby="askText">
+  <div id="askOwl"></div>
   <h2 id="askText"></h2>
   <div class="actions"><button data-close>Cancel</button><button id="askYes" class="danger"></button></div>
 </dialog>
 <script src="fonts.js"></script>
-<script src="glyph.js"></script>
+<script src="owls.js"></script>
+<script src="owl.js"></script>
 <script src="app.js"></script>

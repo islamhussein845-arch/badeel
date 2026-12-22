@@ -45,9 +45,24 @@ const ago = t => {
 };
 const status = m => state.checking.includes(m.id) ? 'checking' : m.paused || state.settings.paused ? 'paused' : m.error ? 'error' : m.unread ? 'new' : 'ok';
 const LABEL = { checking: 'Checking', paused: 'Paused', error: 'Error', new: 'New change', ok: 'Watching' };
+// How the owl feels about a monitor.
+const WEEK = 7 * 864e5, PETTED = ['love', 'laughing', 'wink', 'surprised', 'flinch', 'angry'];
+let pets = 0, petUntil = 0;
+function mood(m) {
+  if (!m) return 'idle';
+  if (Date.now() < petUntil) return PETTED[(pets - 1) % PETTED.length];
+  const s = status(m);
+  if (s === 'checking') return m.text == null ? 'loading' : 'searching';
+  if (s === 'paused') return 'sleeping';
+  if (s === 'error') return /Selector matched nothing/.test(m.error) ? 'confused' : 'error';
+  if (s === 'new') return 'alert';
+  if (Date.now() - m.checkedAt < 6000) return 'success';
+  return m.changedAt && Date.now() - m.changedAt > WEEK ? 'bored' : 'idle';
+}
 const button = (text, name, onclick, cls = '') => el('button', { onclick, className: cls, data: { k: text } }, icon(name), text);
 
-function ask(text, action, run) {
+function ask(text, action, run, feeling = 'thinking') {
+  $('#askOwl').replaceChildren(owlCanvas(feeling));
   $('#askText').textContent = text;
   $('#askYes').textContent = action;
   $('#askYes').onclick = () => { $('#ask').close(); run(); };
@@ -66,7 +81,7 @@ function renderList() {
         el('small', { textContent: (s === 'ok' ? ago(m.checkedAt) : LABEL[s]) + (m.tag ? ' / ' + m.tag : '') })),
       m.unread ? el('em', { textContent: m.unread, title: 'New changes' }) : null);
   }));
-  if (!found.length && q) $('#list').append(el('p', { className: 'muted', textContent: 'No monitor matches.' }));
+  if (!found.length && q) $('#list').append(el('div', { className: 'none' }, owlCanvas('confused'), el('p', { textContent: 'No monitor matches.' })));
   if (focus) $(`#list [data-id="${focus}"]`)?.focus();
 }
 
@@ -76,39 +91,36 @@ function renderTop(m) {
   if (key === topKey) return;
   topKey = key;
   const focus = document.activeElement?.dataset.k;
-  const canvas = el('canvas', { className: 'glyph' });
-  canvas.setAttribute('role', 'img');
   if (!m) {
-    canvas.setAttribute('aria-label', 'PageWatch');
     const first = !state.monitors.length;
-    $('#top').replaceChildren(el('div', { className: 'empty' }, canvas,
+    $('#top').replaceChildren(el('div', { className: 'empty' }, owlCanvas(first ? 'happy' : 'thinking'),
       el('h1', { textContent: first ? 'No pages yet' : 'Pick a monitor' }),
-      el('p', { textContent: first ? 'Add a page. PageWatch checks it from this PC and alerts you when it changes.' : 'Choose one from the list to see its changes.' }),
+      el('p', { textContent: first ? 'Add a page. Blinkless checks it from this PC and alerts you when it changes.' : 'Choose one from the list to see its changes.' }),
       first && button('Add your first page', 'plus', () => edit(), 'primary')));
-    return GLYPH(canvas, () => ({ mode: 'ok' }));
+    return;
   }
   const s = status(m);
-  canvas.setAttribute('aria-label', `Status: ${LABEL[s]}${m.unread ? ', ' + m.unread + ' new' : ''}`);
   const tile = (cls, label, ...kids) => el('section', { className: 'tile ' + cls }, el('small', { textContent: label }), ...kids);
   $('#top').replaceChildren(...[
     el('header', {}, el('h1', { textContent: m.name, dir: 'auto' }),
       el('a', { href: '#', title: m.url, onclick: e => { e.preventDefault(); pw.call('open', m.url); } }, el('span', { textContent: m.url }), icon('open'))),
     el('div', { className: 'bento' },
-      el('section', { className: 'tile display ' + s }, canvas, el('small', { textContent: LABEL[s] })),
+      el('section', { className: 'tile display ' + s }, 
+        el('button', { className: 'pet', title: 'Pet the owl', ariaLabel: 'Pet the owl', data: { k: 'pet' }, onclick: () => { pets++; petUntil = Date.now() + 2600; } }, owlCanvas(() => mood(now()))),
+        el('small', { textContent: s === 'new' ? `${m.unread} new change${m.unread > 1 ? 's' : ''}` : LABEL[s] })),
       tile('next', 'Next check', el('strong', { id: 'count' }), el('div', { id: 'dots', className: 'dots' }, ...Array.from({ length: DOTS }, () => el('i')))),
       tile('', 'Changes', el('strong', { textContent: (m.history || []).length })),
       tile('', 'Last change', el('b', { data: { ago: 'changedAt' } })),
       tile('', 'Last check', el('b', { data: { ago: 'checkedAt' } }))),
-    m.error && el('p', { className: 'error', role: 'status', textContent: `The last check failed: ${m.error}. PageWatch will try again at the next check.` }),
+    m.error && el('p', { className: 'error', role: 'status', textContent: `The last check failed: ${m.error}. Blinkless will try again at the next check.` }),
     el('div', { className: 'bar' },
       button('Check now', 'refresh', () => pw.call('check', m.id), 'primary'),
       button(m.paused ? 'Resume' : 'Pause', m.paused ? 'play' : 'pause', () => pw.call('pause', m.id)),
       button('Edit', 'edit', () => edit(now())),
       button('Duplicate', 'copy', () => edit({ ...now(), id: null, name: m.name + ' (copy)' })),
       button('Clear history', 'clear', () => ask('Clear the change history?', 'Clear history', () => pw.call('clearHistory', m.id))),
-      button('Delete', 'trash', () => ask(`Delete “${m.name}”?`, 'Delete', () => pw.call('remove', m.id)), 'danger')),
+      button('Delete', 'trash', () => ask(`Delete “${m.name}”?`, 'Delete', () => pw.call('remove', m.id), 'sad'), 'danger')),
   ].filter(Boolean));
-  GLYPH(canvas, () => ({ mode: s, count: m.unread }));
   if (focus) $(`#top [data-k="${focus}"]`)?.focus();
   clock();
 }
@@ -145,7 +157,7 @@ async function renderLog(m) {
   $('#log').replaceChildren(el('h2', { textContent: 'Change history' }),
     ...(history.length ? history : [el('p', { className: 'muted', textContent: 'No changes yet. The first one will appear here.' })]),
     el('h2', { textContent: 'Current text' }),
-    el('details', { open: true }, el('summary', {}, el('span', { textContent: 'What PageWatch sees now' }), el('small', { data: { ago: 'checkedAt' } })),
+    el('details', { open: true }, el('summary', {}, el('span', { textContent: 'What Blinkless sees now' }), el('small', { data: { ago: 'checkedAt' } })),
       el('div', { className: 'seen' }, el('pre', { dir: 'auto', textContent: m.text || 'Not captured yet.' }), el('div', { id: 'seen' }))));
   renderSeen(now() || m);
   clock();
@@ -218,7 +230,7 @@ function renderSettings(s) {
   for (const k of TOGGLES) $('#' + k).checked = !!s.settings[k];
   $(`[name=theme][value=${s.settings.theme || 'dark'}]`).checked = true;
   if (!$('#tone').options.length) { // the choices never change while the app runs
-    const tones = [...(s.personal.includes('sound.mp3') ? [['gta', 'GTA V Online']] : []), ['chime', 'PageWatch chime'], ['off', 'Off']];
+    const tones = [...(s.personal.includes('sound.mp3') ? [['gta', 'GTA V Online']] : []), ['chime', 'Blinkless chime'], ['off', 'Off']];
     $('#tone').append(...tones.map(([value, textContent]) => el('option', { value, textContent })));
   }
   $('#tone').value = s.settings.sound ? s.settings.tone || $('#tone').options[0].value : 'off';
@@ -226,7 +238,7 @@ function renderSettings(s) {
 }
 for (const k of TOGGLES) $('#' + k).onchange = e => pw.call('settings', { [k]: e.target.checked });
 document.querySelectorAll('[name=theme]').forEach(r => { r.onchange = () => pw.call('settings', { theme: r.value }); });
-for (const k of ['test', 'checkAll', 'export', 'import']) $('#' + k).onclick = () => pw.call(k).catch(err => ask(err.message.replace(/^.*?Error: /, ''), 'OK', () => {}));
+for (const k of ['test', 'checkAll', 'export', 'import']) $('#' + k).onclick = () => pw.call(k).catch(err => ask(err.message.replace(/^.*?Error: /, ''), 'OK', () => {}, 'error'));
 
 const apply = s => { state = s; renderSettings(s); render(); };
 pw.onState(apply);

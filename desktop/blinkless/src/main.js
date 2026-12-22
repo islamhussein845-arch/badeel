@@ -7,7 +7,9 @@ const { clean, diff, matches } = require('./core');
 const UI = path.join(__dirname, '..', 'ui');
 const MIN_SECONDS = 30, KEEP = 50;
 let db, dbFile, win, tray, toast, player, playerReady, quitting = false;
-const AUMID = 'com.pagewatch.app';
+const AUMID = 'com.pagewatch.app'; // unchanged by the rename, so Windows keeps this app's notification and startup settings
+const oldData = path.join(app.getPath('appData'), 'PageWatch');
+if (fs.existsSync(oldData)) app.setPath('userData', oldData); // the app was called PageWatch before 3.0; keep its monitors
 const busy = new Set(), queue = [], alerts = [], shown = new Set();
 let working = false;
 
@@ -134,11 +136,11 @@ async function check(id) {
       }
     }
     pruneShots(m);
-    if (m.everyCheck && news) notify({ id, title: m.name, body: news, url: m.url, routine: true });
+    if (m.everyCheck && news) notify({ id, title: m.name, body: news, url: m.url, routine: true, mood: news.startsWith('Changed') ? 'surprised' : 'success' });
   } catch (e) {
     if (find(id) !== m) return;
     m.error = e.message; m.checkedAt = Date.now();
-    if (m.everyCheck) notify({ id, title: m.name, body: 'Check failed: ' + e.message, url: m.url, routine: true });
+    if (m.everyCheck) notify({ id, title: m.name, body: 'Check failed: ' + e.message, url: m.url, routine: true, mood: /Selector matched nothing/.test(e.message) ? 'confused' : 'error' });
   }
 }
 function enqueue(id) {
@@ -168,13 +170,14 @@ function registerToasts() {
   if (process.platform !== 'win32') return;
   app.setAppUserModelId(AUMID);
   if (!app.isPackaged) return;
-  const link = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'PageWatch.lnk');
+  const menu = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs'), link = path.join(menu, 'Blinkless.lnk');
+  fs.rmSync(path.join(menu, 'PageWatch.lnk'), { force: true }); // the shortcut this app made under its old name
   shell.writeShortcutLink(link, fs.existsSync(link) ? 'replace' : 'create',
-    { target: process.execPath, appUserModelId: AUMID, description: 'PageWatch' });
+    { target: process.execPath, appUserModelId: AUMID, description: 'Blinkless' });
 }
 function windowsNotify(a, fallback) {
   if (!Notification.isSupported()) return fallback();
-  const n = new Notification({ title: a.title, body: a.body, icon: path.join(UI, 'icon.png'), silent: true }); // the app plays its own sound
+  const n = new Notification({ title: a.title, body: a.body, icon: path.join(UI, 'brand', `owl-${a.mood || 'alert'}.png`), silent: true }); // the app plays its own sound
   shown.add(n); // a collected notification loses its click handler
   if (shown.size > 20) shown.delete(shown.values().next().value);
   n.on('click', () => actions.openAlert(a));
@@ -224,7 +227,7 @@ function icon() {
 }
 function show(id) {
   if (!win || win.isDestroyed()) {
-    win = new BrowserWindow({ width: 1180, height: 760, minWidth: 900, minHeight: 560, title: 'PageWatch', icon: icon(),
+    win = new BrowserWindow({ width: 1180, height: 760, minWidth: 900, minHeight: 560, title: 'Blinkless', icon: icon(),
       backgroundColor: paper(), autoHideMenuBar: true,
       titleBarStyle: 'hidden', titleBarOverlay: titleBar(), webPreferences: { preload: path.join(__dirname, 'preload.js') } });
     win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
@@ -250,7 +253,7 @@ function applyStartup() {
 async function pick(url) {
   if (!isHttp(url)) throw new Error('Enter a full http(s) address first');
   const w = pageWindow(true);
-  w.setTitle('PageWatch: select what to watch');
+  w.setTitle('Blinkless: select what to watch');
   const script = fs.readFileSync(path.join(__dirname, 'picker.js'), 'utf8');
   return new Promise(resolve => {
     const inject = () => w.webContents.executeJavaScript(script).then(r => { resolve(r); w.destroy(); }).catch(() => {});
@@ -307,18 +310,18 @@ const actions = {
   settings(s) { Object.assign(db.settings, s); applyTheme(); applyStartup(); save(); },
   playSound,
   open(url) { if (isHttp(url)) shell.openExternal(url); },
-  test() { notify({ title: 'Test alert', body: 'Popups are working on this PC.' }); },
+  test() { notify({ title: 'Test alert', body: 'Alerts are working on this PC.', mood: 'wink' }); },
   openAlert(a) { dismiss(); show(a.id); if (a.url) actions.open(a.url); },
   dismiss,
   async export() {
-    const r = await dialog.showSaveDialog(win, { defaultPath: 'pagewatch-backup.json' });
+    const r = await dialog.showSaveDialog(win, { defaultPath: 'blinkless-backup.json' });
     if (r.filePath) fs.writeFileSync(r.filePath, JSON.stringify(db.monitors, null, 2));
   },
   async import() {
     const r = await dialog.showOpenDialog(win, { filters: [{ name: 'JSON', extensions: ['json'] }], properties: ['openFile'] });
     if (!r.filePaths[0]) return;
     const list = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
-    if (!Array.isArray(list)) throw new Error('Not a PageWatch backup');
+    if (!Array.isArray(list)) throw new Error('Not a Blinkless backup');
     for (const m of list)
       if (m && /^[\w-]+$/.test(m.id) && isHttp(m.url) && !find(m.id)) db.monitors.push({ history: [], interval: 600, ...m });
     save();
@@ -341,13 +344,13 @@ else {
       return actions[name](arg);
     });
     const watch = session.fromPartition('persist:watch');
-    watch.setUserAgent(watch.getUserAgent().replace(/ (Electron|pagewatch|PageWatch)\/\S+/g, ''));
+    watch.setUserAgent(watch.getUserAgent().replace(/ (Electron|blinkless|Blinkless)\/\S+/g, ''));
     watch.setPermissionRequestHandler((_w, _p, cb) => cb(false));
     watch.on('will-download', e => e.preventDefault());
     tray = new Tray(nativeImage.createFromPath(path.join(UI, 'tray.png')));
-    tray.setToolTip('PageWatch');
+    tray.setToolTip('Blinkless');
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: 'Open PageWatch', click: () => show() },
+      { label: 'Open Blinkless', click: () => show() },
       { label: 'Check all now', click: () => actions.checkAll() },
       { label: 'Quit', click: () => app.quit() },
     ]));

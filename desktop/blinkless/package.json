@@ -1,14 +1,14 @@
 {
-  "name": "pagewatch",
-  "productName": "PageWatch",
-  "version": "2.3.0",
+  "name": "blinkless",
+  "productName": "Blinkless",
+  "version": "3.0.0",
   "private": true,
   "description": "Personal local page-change monitor with popup alerts",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js",
-    "build": "electron-packager . PageWatch --platform=win32 --arch=x64 --out=dist --overwrite --icon=ui/icon.ico --asar --ignore=\"^/(dist|test)\""
+    "build": "electron-packager . Blinkless --platform=win32 --arch=x64 --out=dist --overwrite --icon=ui/icon.ico --asar --ignore=\"^/(dist|test)\""
   },
   "devDependencies": { "@electron/packager": "^20.3.1", "electron": "45.8.2" }
 }
