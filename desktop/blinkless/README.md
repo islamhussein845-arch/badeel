@@ -13,6 +13,8 @@ Unzip `Blinkless-win32-x64.zip`, open the folder, run `Blinkless.exe`. Closing t
 
 Alerts are Windows notifications. If none appear, check Settings > System > Notifications (Blinkless on, Do not disturb off), or turn on "Extra on-screen popup".
 
+A failed check is retried twice, a minute apart. If it still fails you get one alert, and one more when the page works again. If a site blocks the check or asks "are you human?", that is shown as blocked, never as a change, and the site is checked less often. Checks wait while the PC has no internet.
+
 Data is stored in `%APPDATA%\Blinkless\pagewatch.json` (or `%APPDATA%\PageWatch` if you used it under its old name). PDF monitoring and email alerts are not included.
 
 ## Personal fonts and sound

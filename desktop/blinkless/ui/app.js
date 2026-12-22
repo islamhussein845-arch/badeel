@@ -44,6 +44,8 @@ const ago = t => {
   return s < 60 ? 'Just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`;
 };
 const status = m => state.checking.includes(m.id) ? 'checking' : m.paused || state.settings.paused ? 'paused' : m.error ? 'error' : m.unread ? 'new' : 'ok';
+const label = m => { const s = status(m); return s !== 'error' ? LABEL[s] : m.blocked ? 'Site blocked us' : m.down ? 'Not working' : 'Retrying'; };
+const nextAt = m => m.retryAt || (m.checkedAt || 0) + m.interval * 1000;
 const LABEL = { checking: 'Checking', paused: 'Paused', error: 'Error', new: 'New change', ok: 'Watching' };
 // How the owl feels about a monitor.
 const WEEK = 7 * 864e5, PETTED = ['love', 'laughing', 'wink', 'surprised', 'flinch', 'angry'];
@@ -54,7 +56,7 @@ function mood(m) {
   const s = status(m);
   if (s === 'checking') return m.text == null ? 'loading' : 'searching';
   if (s === 'paused') return 'sleeping';
-  if (s === 'error') return /Selector matched nothing/.test(m.error) ? 'confused' : 'error';
+  if (s === 'error') return m.blocked ? 'angry' : !m.down ? 'thinking' : /Selector matched nothing/.test(m.error) ? 'confused' : 'error';
   if (s === 'new') return 'alert';
   if (Date.now() - m.checkedAt < 6000) return 'success';
   return m.changedAt && Date.now() - m.changedAt > WEEK ? 'bored' : 'idle';
@@ -78,16 +80,21 @@ function renderList() {
     return el('button', { className: 'item ' + s + (m.id === current ? ' active' : ''), data: { id: m.id }, onclick: () => select(m.id) },
       el('i'),
       el('span', {}, el('b', { textContent: m.name, dir: 'auto' }),
-        el('small', { textContent: (s === 'ok' ? ago(m.checkedAt) : LABEL[s]) + (m.tag ? ' / ' + m.tag : '') })),
+        el('small', { textContent: (s === 'ok' ? ago(m.checkedAt) : label(m)) + (m.tag ? ' / ' + m.tag : '') })),
       m.unread ? el('em', { textContent: m.unread, title: 'New changes' }) : null);
   }));
   if (!found.length && q) $('#list').append(el('div', { className: 'none' }, owlCanvas('confused'), el('p', { textContent: 'No monitor matches.' })));
   if (focus) $(`#list [data-id="${focus}"]`)?.focus();
 }
 
+function problem(m) {
+  const good = m.goodAt ? ` Last good check: ${new Date(m.goodAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}.` : '';
+  if (m.blocked) return `${m.error}, or asked if you are human. Blinkless is checking less often and will keep trying.${good} You can open the page in your browser to see it.`;
+  return m.down ? `Blinkless can't check this page: ${m.error}.${good} It will keep trying.` : `The last check failed: ${m.error}. Trying again shortly.`;
+}
 const DOTS = 24;
 function renderTop(m) {
-  const key = JSON.stringify(m ? [m.id, m.name, m.url, m.tag, m.error, m.paused, m.interval, (m.history || []).length, status(m), m.unread] : ['none', state.monitors.length]);
+  const key = JSON.stringify(m ? [m.id, m.name, m.url, m.tag, m.error, m.blocked, m.down, m.paused, m.interval, (m.history || []).length, status(m), m.unread] : ['none', state.monitors.length]);
   if (key === topKey) return;
   topKey = key;
   const focus = document.activeElement?.dataset.k;
@@ -107,12 +114,12 @@ function renderTop(m) {
     el('div', { className: 'bento' },
       el('section', { className: 'tile display ' + s }, 
         el('button', { className: 'pet', title: 'Pet the owl', ariaLabel: 'Pet the owl', data: { k: 'pet' }, onclick: () => { pets++; petUntil = Date.now() + 2600; } }, owlCanvas(() => mood(now()))),
-        el('small', { textContent: s === 'new' ? `${m.unread} new change${m.unread > 1 ? 's' : ''}` : LABEL[s] })),
+        el('small', { textContent: s === 'new' ? `${m.unread} new change${m.unread > 1 ? 's' : ''}` : label(m) })),
       tile('next', 'Next check', el('strong', { id: 'count' }), el('div', { id: 'dots', className: 'dots' }, ...Array.from({ length: DOTS }, () => el('i')))),
       tile('', 'Changes', el('strong', { textContent: (m.history || []).length })),
       tile('', 'Last change', el('b', { data: { ago: 'changedAt' } })),
       tile('', 'Last check', el('b', { data: { ago: 'checkedAt' } }))),
-    m.error && el('p', { className: 'error', role: 'status', textContent: `The last check failed: ${m.error}. Blinkless will try again at the next check.` }),
+    m.error && el('p', { className: 'error', role: 'status', textContent: problem(m) }),
     el('div', { className: 'bar' },
       button('Check now', 'refresh', () => pw.call('check', m.id), 'primary'),
       button(m.paused ? 'Resume' : 'Pause', m.paused ? 'play' : 'pause', () => pw.call('pause', m.id)),
@@ -166,7 +173,7 @@ async function renderLog(m) {
 function clock() {
   const m = now();
   if (!m || !$('#count')) return;
-  const s = status(m), total = m.interval * 1000, left = Math.max(0, (m.checkedAt || 0) + total - Date.now());
+  const s = status(m), total = Math.max(1000, nextAt(m) - (m.checkedAt || 0)), left = Math.max(0, nextAt(m) - Date.now());
   const sec = Math.ceil(left / 1000), two = n => String(n).padStart(2, '0'), h = Math.floor(sec / 3600);
   const time = s === 'paused' ? '--:--' : s === 'checking' ? '00:00' : (h ? h + ':' : '') + two(Math.floor(sec / 60) % 60) + ':' + two(sec % 60);
   $('#count').replaceChildren(...[...time].map(c => el('span', { textContent: c, className: c === ':' ? 'colon' : '' }))); // fixed widths stop it jittering
@@ -175,7 +182,7 @@ function clock() {
   document.querySelectorAll('[data-ago]').forEach(e => { e.textContent = ago(m[e.dataset.ago]); });
 }
 
-function render() { const m = now(); renderList(); renderTop(m); renderLog(m); clock(); }
+function render() { const m = now(); $('#offline').hidden = !state.offline; renderList(); renderTop(m); renderLog(m); clock(); }
 function select(id) { current = id; location.hash = id; $('#main').scrollTop = 0; pw.call('seen', id); render(); }
 window.onhashchange = () => { const id = location.hash.slice(1); if (id !== current) select(id); };
 
@@ -220,7 +227,7 @@ document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.clo
 $('#add').onclick = () => edit();
 $('#openSettings').onclick = () => $('#settings').showModal();
 $('#search').oninput = renderList;
-const TOGGLES = ['paused', 'popup', 'startup'];
+const TOGGLES = ['paused', 'popup', 'startup', 'awake'];
 $('#tone').onchange = async e => {
   const tone = e.target.value;
   await pw.call('settings', tone === 'off' ? { sound: false } : { sound: true, tone });

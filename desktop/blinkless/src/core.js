@@ -48,4 +48,19 @@ function matches(cond, newText, changes) {
   }
 }
 
-module.exports = { clean, diff, matches };
+// Is this a "prove you are human" or refusal page instead of the real one? When unsure, answer no, so a real change still alerts.
+const WALL = /just a moment|attention required|verify(ing)? (that )?you are (a )?human|are you (a )?(human|robot)|not a robot|checking your browser|unusual traffic|security check|pardon our interruption|access (is |to this page (is |has been ))?denied|you have been blocked|enable javascript and cookies to continue/i;
+function blocked({ status = 200, title = '', text = '', captcha = false }) {
+  if (status === 403 || status === 429) return true;
+  const length = clean(text).length;
+  return length < 1500 && WALL.test(title + '\n' + text) || captcha && length < 400;
+}
+
+// What to do after a failed check. Quick quiet retries first, then one warning; a site that refuses us gets longer and longer gaps.
+function afterFail({ fails = 0, down, interval }, isBlocked) {
+  const n = fails + 1;
+  const wait = isBlocked ? (n === 1 ? 600 : Math.max(interval, Math.min(3600, 600 * 2 ** Math.min(n - 1, 9)))) : n < 3 ? Math.min(60, interval) : interval;
+  return { fails: n, wait, warn: !down && n >= (isBlocked ? 2 : 3) };
+}
+
+module.exports = { clean, diff, matches, blocked, afterFail };

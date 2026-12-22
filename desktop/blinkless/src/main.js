@@ -1,8 +1,8 @@
 'use strict';
-const { app, BrowserWindow, Tray, Menu, ipcMain, shell, session, nativeImage, screen, dialog, net, Notification, nativeTheme } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, shell, session, nativeImage, screen, dialog, net, Notification, nativeTheme, powerMonitor, powerSaveBlocker } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const { clean, diff, matches } = require('./core');
+const { clean, diff, matches, blocked, afterFail } = require('./core');
 
 const UI = path.join(__dirname, '..', 'ui');
 const MIN_SECONDS = 30, KEEP = 50;
@@ -11,9 +11,9 @@ const AUMID = 'com.pagewatch.app'; // unchanged by the rename, so Windows keeps 
 const oldData = path.join(app.getPath('appData'), 'PageWatch');
 if (fs.existsSync(oldData)) app.setPath('userData', oldData); // the app was called PageWatch before 3.0; keep its monitors
 const busy = new Set(), queue = [], alerts = [], shown = new Set();
-let working = false;
+let working = false, offline = false, wokeAt = 0, awakeId = null;
 
-const defaults = () => ({ settings: { theme: 'dark', sound: true, startup: true, paused: false }, monitors: [] });
+const defaults = () => ({ settings: { theme: 'dark', sound: true, startup: true, paused: false, awake: false }, monitors: [] });
 function load() {
   dbFile = path.join(app.getPath('userData'), 'pagewatch.json');
   try { db = { ...defaults(), ...JSON.parse(fs.readFileSync(dbFile, 'utf8')) }; }
@@ -25,10 +25,11 @@ function load() {
 function save() {
   fs.writeFileSync(dbFile + '.tmp', JSON.stringify(db));
   fs.renameSync(dbFile + '.tmp', dbFile);
+  stayAwake();
   if (win && !win.isDestroyed()) win.webContents.send('state', state());
 }
 const personal = (() => { try { return fs.readdirSync(path.join(UI, 'personal')); } catch { return []; } })();
-const state = () => ({ ...db, checking: [...busy], personal });
+const state = () => ({ ...db, checking: [...busy], personal, offline });
 const find = id => db.monitors.find(m => m.id === id);
 const isHttp = u => /^https?:\/\//i.test(u || '');
 
@@ -56,7 +57,8 @@ const extract = (inc, exc) => `(() => {
   const x = Math.max(0, Math.min(...boxes.map(b => b.left)) + scrollX), y = Math.max(0, Math.min(...boxes.map(b => b.top)) + scrollY);
   const box = boxes.length ? { x, y, width: Math.min(1920, Math.max(...boxes.map(b => b.right)) + scrollX - x),
     height: Math.min(4000, Math.max(...boxes.map(b => b.bottom)) + scrollY - y) } : null;
-  return { found: roots.length, text, box };
+  const captcha = [...document.querySelectorAll('iframe[src*="captcha"],iframe[src*="challenges.cloudflare.com"],iframe[src*="geo.captcha-delivery.com"]')].some(f => f.offsetWidth > 100 && f.offsetHeight > 40);
+  return { found: roots.length, text, box, page: { title: document.title, text: (document.body?.innerText || '').slice(0, 5000), captcha } };
 })()`;
 
 async function screenshot(w, box) {
@@ -89,9 +91,11 @@ function pruneShots(m) {
   catch (e) { if (e.code !== 'ENOENT') console.error(e); }
 }
 
+const refused = status => Object.assign(new Error('The site blocked the check' + (status ? ` (HTTP ${status})` : '')), { blocked: true });
 async function read(m) {
   if (m.mode === 'raw') { // JSON, RSS, plain text
     const res = await timeout(net.fetch(m.url, { cache: 'no-store' }), 45000);
+    if (blocked({ status: res.status })) throw refused(res.status);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     return { text: clean(await res.text()), image: null };
   }
@@ -101,8 +105,11 @@ async function read(m) {
     w.webContents.on('did-navigate', (_e, _u, code) => { status = code; });
     await timeout(w.loadURL(m.url), 45000).catch(e => { if (!/ERR_ABORTED/.test(e.message)) throw e; });
     await sleep((m.delay ?? 3) * 1000);
-    if (status >= 400) throw new Error('HTTP ' + status);
+    if (blocked({ status })) throw refused(status);
     const r = await timeout(w.webContents.executeJavaScript(extract(m.include || [], m.exclude || [])), 15000);
+    const gotPart = m.include?.length && clean(r.text); // the part you picked is there, so this is the real page
+    if (!gotPart && blocked(r.page)) throw refused();
+    if (status >= 400) throw new Error('HTTP ' + status);
     if (!r.found) throw new Error('Selector matched nothing on the page');
     return { text: clean(r.text), image: await screenshot(w, r.box) };
   } finally { w.destroy(); }
@@ -111,12 +118,14 @@ async function read(m) {
 async function check(id) {
   const m = find(id);
   if (!m) return;
+  const started = Date.now();
   try {
     const { text, image } = await read(m);
     if (!text) throw new Error('The page returned no text');
     const now = Date.now();
     if (find(id) !== m) return; // edited or deleted while checking
-    m.error = null; m.checkedAt = now;
+    const wasDown = m.down;
+    healthy(m); m.checkedAt = m.goodAt = now;
     const oldShot = m.shot;
     let news = 'Checked: no change.';
     keepShot(m, image);
@@ -126,7 +135,7 @@ async function check(id) {
       const alert = matches(m.condition, text, changes);
       m.history = [{ at: now, old: m.text, text, alert, oldShot, shot: m.shot }, ...(m.history || [])].slice(0, KEEP);
       m.text = text; m.changedAt = now;
-      news = alert ? null : 'Changed, but it did not match your alert rule.';
+      news = alert ? '' : 'Changed, but it did not match your alert rule.';
       if (alert) {
         m.unread = (m.unread || 0) + 1;
         const added = changes.filter(c => c.t === 'add').map(c => c.s).slice(0, 3).join(' · ');
@@ -136,11 +145,43 @@ async function check(id) {
       }
     }
     pruneShots(m);
-    if (m.everyCheck && news) notify({ id, title: m.name, body: news, url: m.url, routine: true, mood: news.startsWith('Changed') ? 'surprised' : 'success' });
+    if (wasDown) report(m, news && 'Working again. ' + news.replace('Checked: no', 'No'));
+    else if (m.everyCheck && news) notify({ id, title: m.name, body: news, url: m.url, routine: true, mood: news.startsWith('Changed') ? 'surprised' : 'success' });
   } catch (e) {
     if (find(id) !== m) return;
-    m.error = e.message; m.checkedAt = Date.now();
-    if (m.everyCheck) notify({ id, title: m.name, body: 'Check failed: ' + e.message, url: m.url, routine: true, mood: /Selector matched nothing/.test(e.message) ? 'confused' : 'error' });
+    const now = Date.now(), lost = /ERR_(INTERNET_DISCONNECTED|NETWORK_CHANGED|NETWORK_IO_SUSPENDED)/.test(e.message);
+    if (!net.isOnline() || started - wokeAt < 60000 || wokeAt > started || (lost && (m.waits || 0) < 4)) { // our connection, not the page
+      m.waits = (m.waits || 0) + 1; m.retryAt = now + 15000;
+      return;
+    }
+    const next = afterFail(m, e.blocked);
+    m.error = e.message; m.blocked = !!e.blocked; m.checkedAt = now;
+    m.fails = next.fails; m.retryAt = now + next.wait * 1000;
+    if (next.warn) { m.down = true; report(m); }
+    else if (m.everyCheck) notify({ id, title: m.name, body: 'Check failed: ' + e.message, url: m.url, routine: true, mood: /Selector matched nothing/.test(e.message) ? 'confused' : 'error' });
+  }
+}
+function healthy(m) {
+  m.error = null; m.blocked = m.down = false; m.fails = m.waits = 0; m.retryAt = null;
+}
+// "Stopped working" and "working again" messages. Ones close together share an alert, so an outage does not send one per monitor.
+const reports = new Map();
+function report(m, good) {
+  if (good === '') return void reports.delete(m.id); // its change alert already shows that it works
+  if (!reports.size) setTimeout(sendReports, 10000);
+  if (good && reports.get(m.id) === null) reports.delete(m.id); // failed and recovered before anyone was told
+  else reports.set(m.id, good || null);
+}
+function sendReports() {
+  const all = [...reports].map(([id, good]) => ({ m: find(id), good })).filter(r => r.m);
+  reports.clear();
+  for (const list of [all.filter(r => !r.good), all.filter(r => r.good)]) {
+    if (!list.length) continue;
+    const { m, good } = list[0], names = list.map(r => r.m.name).join(', ');
+    if (list.length > 1) notify({ title: `${list.length} monitors ${good ? 'are working again' : 'stopped working'}`, body: names, mood: good ? 'success' : 'error' });
+    else if (good) notify({ id: m.id, title: m.name, body: good, url: m.url, mood: 'success' });
+    else notify({ id: m.id, title: m.name, url: m.url, mood: m.blocked ? 'angry' : /Selector matched nothing/.test(m.error) ? 'confused' : 'error',
+      body: `${m.blocked ? 'This site is blocking the checks.' : "Couldn't check this page."}${m.goodAt ? ' Last good check: ' + new Date(m.goodAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) + '.' : ''}` });
   }
 }
 function enqueue(id) {
@@ -158,10 +199,18 @@ async function drain() {
   working = false;
 }
 function tick() {
-  if (db.settings.paused) return;
+  if (offline === net.isOnline()) { offline = !offline; save(); }
   const now = Date.now();
+  if (db.settings.paused || offline || now - wokeAt < 10000) return; // after sleep, give the connection a moment
   for (const m of db.monitors)
-    if (!m.paused && now - (m.checkedAt || 0) >= m.interval * 1000) enqueue(m.id);
+    if (!m.paused && now >= (m.retryAt || (m.checkedAt || 0) + m.interval * 1000)) enqueue(m.id);
+}
+
+function stayAwake() {
+  const want = !!db.settings.awake && !db.settings.paused && db.monitors.some(m => !m.paused);
+  if (want === (awakeId !== null)) return;
+  if (want) awakeId = powerSaveBlocker.start('prevent-app-suspension');
+  else { powerSaveBlocker.stop(awakeId); awakeId = null; }
 }
 
 // ---------- alerts ----------
@@ -282,7 +331,8 @@ const actions = {
     else {
       const source = x => JSON.stringify([x.url, x.mode, x.include, x.exclude]);
       const reset = source(m) !== source(fields);
-      m = Object.assign({}, m, fields, reset ? { text: null, error: null } : {});
+      m = Object.assign({}, m, fields, reset ? { text: null, goodAt: null } : {});
+      healthy(m);
       db.monitors[db.monitors.findIndex(x => x.id === m.id)] = m;
     }
     m.checkedAt = 0;
@@ -356,6 +406,8 @@ else {
     ]));
     tray.on('click', () => show());
     applyStartup();
+    stayAwake();
+    powerMonitor.on('resume', () => { wokeAt = Date.now(); });
     if (!process.argv.includes('--hidden')) show();
     setInterval(tick, 5000);
     tick();

@@ -1,7 +1,7 @@
 {
   "name": "blinkless",
   "productName": "Blinkless",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "description": "Personal local page-change monitor with popup alerts",
   "main": "src/main.js",

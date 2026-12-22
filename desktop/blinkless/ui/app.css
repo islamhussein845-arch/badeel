@@ -142,3 +142,4 @@ body.toast{display:block;border:1px solid var(--line);padding:10px;overflow:auto
 .fields .switch{display:flex;padding:2px 0;font:14px/1.5 var(--sans)}.fields .switch input{margin:0;width:44px}
 .alert .owl{position:absolute;left:12px;top:10px;width:60px;height:60px}.none{display:grid;justify-items:center;gap:4px;padding:16px;color:var(--muted)}.none .owl{width:96px;height:96px}
 #askOwl{padding:22px 28px 0}#askOwl .owl{width:96px;height:96px;margin-left:-6px}#ask h2{padding-top:10px}
+#offline{margin:0;padding:10px 14px;border-radius:14px;background:var(--red);color:#fff}
