@@ -1,6 +1,6 @@
 # PageWatch
 
-A personal, local page-change monitor for Windows. Dark dot-matrix UI inspired by Nothing OS (unaffiliated), Windows notifications, no account.
+A personal, local page-change monitor for Windows. Light and dark dot-matrix UI inspired by Nothing OS (unaffiliated), Windows notifications, no account.
 Fonts: Doto, Geist and Geist Mono (SIL Open Font License, see `ui/fonts`).
 
 ## Run the packaged app

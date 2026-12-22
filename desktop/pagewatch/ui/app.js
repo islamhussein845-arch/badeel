@@ -179,9 +179,10 @@ $('#openSettings').onclick = () => $('#settings').showModal();
 $('#search').oninput = renderList;
 const TOGGLES = ['paused', 'sound', 'popup', 'startup'];
 for (const k of TOGGLES) $('#' + k).onchange = e => pw.call('settings', { [k]: e.target.checked });
+document.querySelectorAll('[name=theme]').forEach(r => { r.onchange = () => pw.call('settings', { theme: r.value }); });
 for (const k of ['test', 'checkAll', 'export', 'import']) $('#' + k).onclick = () => pw.call(k).catch(err => ask(err.message.replace(/^.*?Error: /, ''), 'OK', () => {}));
 
-const apply = s => { state = s; for (const k of TOGGLES) $('#' + k).checked = !!s.settings[k]; render(); };
+const apply = s => { state = s; for (const k of TOGGLES) $('#' + k).checked = !!s.settings[k]; $(`[name=theme][value=${s.settings.theme || 'dark'}]`).checked = true; render(); };
 pw.onState(apply);
 pw.call('state').then(s => { apply(s); if (!current && s.monitors[0]) select(s.monitors[0].id); });
 setInterval(clock, 1000);

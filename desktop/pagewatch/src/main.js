@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, Tray, Menu, ipcMain, shell, session, nativeImage, screen, dialog, net, Notification } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, shell, session, nativeImage, screen, dialog, net, Notification, nativeTheme } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { clean, diff, matches } = require('./core');
@@ -11,7 +11,7 @@ const AUMID = 'com.pagewatch.app';
 const busy = new Set(), queue = [], alerts = [], shown = new Set();
 let working = false;
 
-const defaults = () => ({ settings: { sound: true, startup: true, paused: false }, monitors: [] });
+const defaults = () => ({ settings: { theme: 'dark', sound: true, startup: true, paused: false }, monitors: [] });
 function load() {
   dbFile = path.join(app.getPath('userData'), 'pagewatch.json');
   try { db = { ...defaults(), ...JSON.parse(fs.readFileSync(dbFile, 'utf8')) }; }
@@ -155,7 +155,7 @@ function showToast(sound) {
   const send = () => { toast.setBounds(bounds); toast.webContents.send('state', { alerts, sound }); toast.showInactive(); toast.moveTop(); };
   if (toast && !toast.isDestroyed()) return toast.webContents.isLoading() ? undefined : send();
   toast = new BrowserWindow({ ...bounds, show: false, frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true,
-    backgroundColor: '#000000', webPreferences: { preload: path.join(__dirname, 'preload.js'), autoplayPolicy: 'no-user-gesture-required' } });
+    backgroundColor: paper(), webPreferences: { preload: path.join(__dirname, 'preload.js'), autoplayPolicy: 'no-user-gesture-required' } });
   toast.setAlwaysOnTop(true, 'screen-saver');
   toast.loadFile(path.join(UI, 'toast.html')).then(send);
 }
@@ -168,12 +168,22 @@ function icon() {
 function show(id) {
   if (!win || win.isDestroyed()) {
     win = new BrowserWindow({ width: 1180, height: 760, minWidth: 900, minHeight: 560, title: 'PageWatch', icon: icon(),
-      backgroundColor: '#000000', autoHideMenuBar: true,
-      titleBarStyle: 'hidden', titleBarOverlay: { color: '#000000', symbolColor: '#ffffff', height: 36 }, webPreferences: { preload: path.join(__dirname, 'preload.js') } });
+      backgroundColor: paper(), autoHideMenuBar: true,
+      titleBarStyle: 'hidden', titleBarOverlay: titleBar(), webPreferences: { preload: path.join(__dirname, 'preload.js') } });
     win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
     win.loadFile(path.join(UI, 'index.html'), { hash: id || '' });
   } else if (id) win.webContents.executeJavaScript(`location.hash=${JSON.stringify(id)}`);
   win.show(); win.focus();
+}
+const paper = () => nativeTheme.shouldUseDarkColors ? '#000000' : '#f2f2f2';
+const titleBar = () => ({ color: paper(), symbolColor: nativeTheme.shouldUseDarkColors ? '#ffffff' : '#000000', height: 36 });
+function applyTheme() {
+  const t = db.settings.theme;
+  nativeTheme.themeSource = ['system', 'light'].includes(t) ? t : 'dark';
+}
+function repaint() {
+  for (const w of [win, toast]) if (w && !w.isDestroyed()) w.setBackgroundColor(paper());
+  if (win && !win.isDestroyed()) win.setTitleBarOverlay(titleBar());
 }
 function applyStartup() {
   if (process.platform === 'win32' && app.isPackaged)
@@ -228,7 +238,7 @@ const actions = {
   clearHistory(id) { const m = find(id); if (m) { m.history = []; m.unread = 0; } save(); },
   diff: ({ a, b }) => diff(a, b),
   pick,
-  settings(s) { Object.assign(db.settings, s); applyStartup(); save(); },
+  settings(s) { Object.assign(db.settings, s); applyTheme(); applyStartup(); save(); },
   open(url) { if (isHttp(url)) shell.openExternal(url); },
   test() { notify({ title: 'Test alert', body: 'Popups are working on this PC.' }); },
   openAlert(a) { dismiss(); show(a.id); if (a.url) actions.open(a.url); },
@@ -256,6 +266,8 @@ else {
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
     load();
+    applyTheme();
+    nativeTheme.on('updated', repaint);
     try { registerToasts(); } catch (e) { console.error(e); }
     ipcMain.handle('pw', (e, name, arg) => {
       if (!e.senderFrame.url.startsWith('file:') || !Object.hasOwn(actions, name)) throw new Error('Not allowed');

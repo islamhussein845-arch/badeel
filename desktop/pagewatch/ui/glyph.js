@@ -46,11 +46,12 @@ const GLYPH = (() => {
       const size = Math.round(canvas.clientWidth * devicePixelRatio);
       if (!size) return;
       if (canvas.width !== size) canvas.width = canvas.height = size;
-      const p = size / N, s = read();
+      const p = size / N, s = read(), css = getComputedStyle(canvas);
       g.clearRect(0, 0, size, size);
       for (const [x, y] of cells) {
         const v = level(x, y, s, still.matches ? 0 : now);
-        g.fillStyle = v < 0 ? '#f0323c' : `rgb(255 255 255 / ${0.09 + 0.91 * v})`;
+        g.fillStyle = v < 0 ? css.outlineColor : css.color; // the stylesheet passes red as outline-color
+        g.globalAlpha = v < 0 ? 1 : 0.1 + 0.9 * v;
         g.beginPath();
         g.arc((x + 0.5) * p, (y + 0.5) * p, p * 0.38, 0, 7);
         g.fill();
