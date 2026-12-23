@@ -93,6 +93,7 @@ Future<ReadResult> _readWeb(Monitor m) async {
   );
   try {
     await web.run().timeout(const Duration(seconds: 20));
+    if (Platform.isAndroid) await sizeHiddenPages();
     await loaded.future.timeout(const Duration(seconds: 45));
     await Future.delayed(Duration(seconds: m.data['delay'] ?? 3));
     if (isBlocked(status: status)) throw _refused(status);

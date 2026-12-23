@@ -8,6 +8,8 @@ import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.provider.Settings
+import android.view.View
+import com.pichillilorenzo.flutter_inappwebview_android.InAppWebViewFlutterPlugin
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -29,8 +31,10 @@ class AppScreensPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private lateinit var context: Context
     private lateinit var channel: MethodChannel
     private lateinit var scope: CoroutineScope
+    private lateinit var binding: FlutterPlugin.FlutterPluginBinding
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        this.binding = binding
         context = binding.applicationContext
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         channel = MethodChannel(binding.binaryMessenger, "blinkless/app_screens").also { it.setMethodCallHandler(this) }
@@ -49,6 +53,7 @@ class AppScreensPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     "openAccessSettings" -> result.success(start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
                     "openAppInfo" -> result.success(start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))))
                     "open" -> result.success(start(launchIntent(call.argument<String>("package")!!)))
+                    "sizeHiddenPages" -> result.success(sizeHiddenPages())
                     "apps" -> result.success(withContext(Dispatchers.Default) { apps() })
                     "record" -> result.success(service().record(launchIntent(call.argument<String>("package")!!)))
                     "read" -> result.success(
@@ -86,6 +91,19 @@ class AppScreensPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         if (!accessOn()) throw ScreenProblem("off", "Blinkless is off in Android's Accessibility settings")
         repeat(20) { ScreenService.instance?.let { s -> return s } ?: delay(250) }
         throw ScreenProblem("off", "Android has not started Blinkless's Accessibility service. Turn it off and on again")
+    }
+
+    /** With no window open, the web view plugin leaves its hidden pages at 0 by 0, so they lay out wrongly and can't be pictured. */
+    private fun sizeHiddenPages() {
+        @Suppress("DEPRECATION")
+        val web = binding.flutterEngine.plugins.get(InAppWebViewFlutterPlugin::class.java) as? InAppWebViewFlutterPlugin ?: return
+        for (page in web.headlessInAppWebViewManager?.webViews?.values ?: return) {
+            val view = page?.flutterWebView?.view ?: continue
+            val size = view.layoutParams ?: continue
+            if (view.parent != null || size.width <= 0 || size.height <= 0) continue
+            view.measure(View.MeasureSpec.makeMeasureSpec(size.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size.height, View.MeasureSpec.EXACTLY))
+            view.layout(0, 0, size.width, size.height)
+        }
     }
 
     private fun apps(): List<Map<String, Any?>> {

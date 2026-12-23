@@ -103,6 +103,7 @@ Future<String?> setLive(bool on) async {
   if (!await FlutterForegroundTask.isIgnoringBatteryOptimizations) await FlutterForegroundTask.requestIgnoreBatteryOptimization();
   final r = await FlutterForegroundTask.startService(
     serviceTypes: [ForegroundServiceTypes.specialUse],
+    notificationIcon: const NotificationIcon(metaDataName: 'com.blinkless.live_icon'),
     notificationTitle: 'Blinkless is watching',
     notificationText: 'Checking your pages in the background',
     callback: liveMain,

@@ -40,6 +40,9 @@ Future<void> openAccessSettings() => _call('openAccessSettings');
 Future<void> openAppInfo() => _call('openAppInfo');
 Future<void> openApp(String package) => _call('open', {'package': package});
 
+/// Gives hidden web pages their size when no window of ours is open.
+Future<void> sizeHiddenPages() => _call('sizeHiddenPages');
+
 Future<List<InstalledApp>> installedApps() async => [for (final a in await _call<List>('apps') ?? []) InstalledApp(a['package'], a['name'], a['icon'])];
 
 /// Opens the app and follows the owner to a screen. Returns the taps and swipes, or null if cancelled.

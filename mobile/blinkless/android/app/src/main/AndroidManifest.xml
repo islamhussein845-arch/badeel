@@ -45,6 +45,7 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Checks the pages the user chose at the times the user set"/>
         </service>
+        <meta-data android:name="com.blinkless.live_icon" android:resource="@drawable/ic_stat"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
