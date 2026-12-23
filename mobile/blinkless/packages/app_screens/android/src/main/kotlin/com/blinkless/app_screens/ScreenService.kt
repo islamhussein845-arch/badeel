@@ -12,6 +12,7 @@ import android.graphics.Rect
 import android.media.AudioManager
 import android.os.Build
 import android.os.PowerManager
+import android.util.Log
 import android.view.Display
 import android.view.MotionEvent
 import android.view.View
@@ -96,7 +97,7 @@ class ScreenService : AccessibilityService() {
             when (step["do"]) {
                 "back" -> performGlobalAction(GLOBAL_ACTION_BACK)
                 "swipe" -> bar.through { swipe(at(step, "x", "y"), at(step, "x2", "y2"), num(step["ms"]).toLong()) }
-                else -> { val p = place(target, step); bar.through { swipe(p, p, num(step["ms"]).toLong()) } }
+                else -> tap(target, step, bar)
             }
             delay(400)
         }
@@ -220,6 +221,23 @@ class ScreenService : AccessibilityService() {
         mapOf("id" to id, "label" to label, "nth" to twins.indexOfFirst { it == n }.coerceAtLeast(0))
     }
 
+    /** Everything that can show that a tap did something: words, places, ticks and selections. */
+    private suspend fun look(target: String): Int = withContext(Dispatchers.Default) {
+        nodes(target).map { listOf(words(it), box(it), it.isChecked, it.isSelected, it.isEnabled) }.hashCode()
+    }
+
+    /** Taps, and repeats it once if nothing at all happened. Android can drop a tap while an app is still opening. */
+    private suspend fun tap(target: String, step: Map<String, Any?>, bar: Bar) {
+        repeat(2) { round ->
+            val p = place(target, step)
+            val before = look(target)
+            bar.through { swipe(p, p, num(step["ms"]).toLong()) }
+            val changed = withTimeoutOrNull(3000) { while (look(target) == before) delay(250); true }
+            if (changed == true || step["id"] == null) return
+            Log.i("Blinkless", "Tap ${round + 1} changed nothing")
+        }
+    }
+
     /** Where to tap. If the button had a name and it is gone, this fails: a blind tap could press something else. */
     private suspend fun place(target: String, step: Map<String, Any?>): Point {
         val id = step["id"] as String?
@@ -233,7 +251,9 @@ class ScreenService : AccessibilityService() {
                 if (hit == null) delay(500)
             }
             hit
-        } ?: throw ScreenProblem("failed", "Couldn't find ${if (label.isEmpty()) "a button" else "“${label.take(40)}”"} on the way to the screen")
+        }
+        if (found == null) Log.i("Blinkless", "Missing step. In front: ${front()}. On screen: ${lines(target).size} lines")
+        if (found == null) throw ScreenProblem("failed", "Couldn't find ${if (label.isEmpty()) "a button" else "“${label.take(40)}”"} on the way to the screen")
         return box(found).let { Point(it.centerX(), it.centerY()) }
     }
 
