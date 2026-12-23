@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:app_screens/app_screens.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
@@ -43,7 +44,21 @@ Future<NavigationActionPolicy> webOnly(NavigationAction a) async =>
 
 ReadError _refused([int? status]) => ReadError('The site blocked the check${status == null ? '' : ' (HTTP $status)'}', blocked: true);
 
-Future<ReadResult> readPage(Monitor m) => m.raw ? readRaw(m) : _readWeb(m);
+Future<ReadResult> readPage(Monitor m) => m.isApp
+    ? _readApp(m)
+    : m.raw
+    ? readRaw(m)
+    : _readWeb(m);
+
+/// The chosen screen of an installed app.
+Future<ReadResult> _readApp(Monitor m) async {
+  try {
+    final r = await readScreen(m.package, m.appName, m.steps, delay: m.data['delay'] ?? 3);
+    return ReadResult(pickLines(r.lines, m.include, m.exclude), r.image);
+  } on ScreenError catch (e) {
+    throw ReadError(e.message, retry: e.retry);
+  }
+}
 
 /// JSON, RSS and plain text.
 Future<ReadResult> readRaw(Monitor m) async {

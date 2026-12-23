@@ -1,12 +1,14 @@
 name: blinkless
 description: "Personal page-change monitor. Works alone or with the Blinkless desktop app."
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ^3.14.4
 
 dependencies:
+  app_screens:
+    path: packages/app_screens
   cryptography: ^2.9.0
   flutter:
     sdk: flutter

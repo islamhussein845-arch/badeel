@@ -128,6 +128,33 @@ void main() {
       expect(phone.checker.due(store.find(id)!), false);
     });
 
+    test('an app screen waits while the phone is locked, then works', () async {
+      Json app(Json more) => {
+        'mode': 'app',
+        'app': {'package': 'com.vox', 'name': 'VOX'},
+        'steps': [],
+        'interval': 60,
+        'everyCheck': true,
+        ...more,
+      };
+      page = () => ReadError('Waiting for you to unlock the phone', retry: const Duration(minutes: 1));
+      final id = await phone.save(app({}), null);
+      await Future.delayed(const Duration(milliseconds: 30));
+      for (var i = 0; i < 4; i++) {
+        await check(id);
+      }
+      var m = phone.find(id)!;
+      expect([m.name, m.interval, m.waiting, m.error, m.fails, sent.length], ['VOX', 300, 'Waiting for you to unlock the phone', null, 0, 0]);
+      expect(m.nextAt - nowMs(), inInclusiveRange(50000, 60000));
+      page = () => 'MAX 9pm';
+      m = await check(id);
+      expect([m.waiting, m.text], [null, 'MAX 9pm']);
+      page = () => ReadError("Couldn't find “Showtimes”");
+      m = await check(id);
+      expect([m.fails, m.nextAt - nowMs() > 290000], [1, true]);
+      expect(() => phone.save(app({'app': null}), null), throwsFormatException);
+    });
+
     test('a bad address is refused', () => expect(phone.save({'url': 'ftp://x'}, null), throwsFormatException));
   });
 
@@ -138,6 +165,14 @@ void main() {
     expect(Store(dir).settings['theme'], 'dark');
     expect(File('${dir.path}/blinkless.json.broken').existsSync(), true);
     dir.deleteSync(recursive: true);
+  });
+
+  test('app lines are filtered by the words you gave', () {
+    const lines = ['VOX', 'MAX 9pm\nMAX 11pm', '4DX 3pm', 'Offer ends 04:59'];
+    expect(pickLines(lines, [], ['offer']), 'VOX\nMAX 9pm\nMAX 11pm\n4DX 3pm');
+    expect(pickLines(lines, ['max'], ['11pm']), 'MAX 9pm');
+    expect(pickLines(lines, ['imax'], []), 'None of your lines are on the screen');
+    expect(pickLines([], [], []), '');
   });
 
   test('only real pairing codes are accepted', () {

@@ -71,7 +71,7 @@ class PhoneSource extends Source {
         (store.db['monitors'] as List).add(<String, dynamic>{'id': key, 'history': [], ...clean, 'checkedAt': 0});
         return;
       }
-      String source(Json x) => jsonEncode([x['url'], x['mode'], x['include'], x['exclude']]);
+      String source(Json x) => jsonEncode([x['url'], x['mode'], x['include'], x['exclude'], x['steps']]);
       if (source(m.data) != source(clean)) m.data.addAll({'text': null, 'goodAt': null});
       m.data.addAll({...clean, 'checkedAt': 0, 'editedAt': nowMs()});
       Checker.healthy(m.data);

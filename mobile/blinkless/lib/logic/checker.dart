@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'core.dart';
 import 'store.dart';
@@ -10,8 +11,9 @@ class ReadResult {
 }
 
 class ReadError implements Exception {
-  ReadError(this.message, {this.blocked = false});
+  ReadError(this.message, {this.blocked = false, this.retry});
   final String message;
+  final Duration? retry; // not a failure: the phone was locked or in use, so try again after this long
   final bool blocked;
   @override
   String toString() => message;
@@ -93,7 +95,7 @@ class Checker {
     final ReadResult page;
     try {
       page = await read(m);
-      if (page.text.isEmpty) throw ReadError('The page returned no text');
+      if (page.text.isEmpty) throw ReadError(m.isApp ? 'The screen has no text Blinkless can read' : 'The page returned no text');
     } catch (e) {
       return _failed(m, e);
     }
@@ -123,7 +125,7 @@ class Checker {
       if (hit) {
         d['unread'] = m.unread + 1;
         final added = changes.where((c) => c.kind == Kind.add).map((c) => c.text).take(3).join(' · ');
-        alert = Alert(id: id, title: m.name, body: added.isEmpty ? 'Content was removed from the page' : added, url: m.url);
+        alert = Alert(id: id, title: m.name, body: added.isEmpty ? 'Content was removed from the ${m.isApp ? 'screen' : 'page'}' : added, url: m.url);
       }
     });
     store.pruneShots(id);
@@ -150,12 +152,17 @@ class Checker {
       _write(m, (d) => d.addAll({'waits': waits + 1, 'retryAt': now + 15000}));
       return;
     }
+    if (e is ReadError && e.retry != null) {
+      _write(m, (d) => d.addAll({'waiting': message, 'retryAt': now + e.retry!.inMilliseconds}));
+      return;
+    }
     final blocked = e is ReadError && e.blocked;
     final next = afterFail(fails: m.fails, down: m.down, interval: m.interval, blocked: blocked);
+    final wait = m.isApp ? max(next.wait, min(m.interval, 900)) : next.wait; // don't keep taking over the screen
     final written = _write(
       m,
       (d) => d.addAll({
-        'error': message, 'blocked': blocked, 'checkedAt': now, 'fails': next.fails, 'retryAt': now + next.wait * 1000, 'down': m.down || next.warn, //
+        'waiting': null, 'error': message, 'blocked': blocked, 'checkedAt': now, 'fails': next.fails, 'retryAt': now + wait * 1000, 'down': m.down || next.warn, //
       }),
     );
     if (!written) return;
@@ -166,7 +173,7 @@ class Checker {
     }
   }
 
-  static void healthy(Json d) => d.addAll({'error': null, 'blocked': false, 'down': false, 'fails': 0, 'waits': 0, 'retryAt': null});
+  static void healthy(Json d) => d.addAll({'error': null, 'blocked': false, 'down': false, 'fails': 0, 'waits': 0, 'waiting': null, 'retryAt': null});
 
   void _report(String id, String? good) {
     if (good != null && _reports.containsKey(id) && _reports[id] == null) {
@@ -197,7 +204,7 @@ class Checker {
             title: m.name,
             url: m.url,
             mood: m.blocked ? 'angry' : 'error', //
-            body: '${m.blocked ? 'This site is blocking the checks.' : "Couldn't check this page."}${last > 0 ? ' Last good check: ${when(last)}.' : ''}',
+            body: '${m.blocked ? 'This site is blocking the checks.' : "Couldn't check this ${m.isApp ? 'app' : 'page'}."}${last > 0 ? ' Last good check: ${when(last)}.' : ''}',
           ),
         );
       }

@@ -106,6 +106,11 @@ class Monitor {
   String get name => data['name'] ?? '';
   String get url => data['url'] ?? '';
   String get tag => data['tag'] ?? '';
+  bool get isApp => data['mode'] == 'app';
+  String get package => data['app']?['package'] ?? '';
+  String get appName => data['app']?['name'] ?? '';
+  List<Json> get steps => ((data['steps'] ?? const []) as List).cast<Json>();
+  String? get waiting => data['waiting']; // why an app check is being put off
   bool get raw => data['mode'] == 'raw';
   int get interval => (data['interval'] as num?)?.toInt() ?? 600;
   bool get paused => data['paused'] == true;
@@ -144,8 +149,10 @@ String when(int t) {
 
 /// Checks what was typed in the editor and returns clean fields, or throws a [FormatException] to show.
 Json cleanFields(Json data) {
-  final url = '${data['url'] ?? ''}'.trim(), uri = Uri.tryParse(url);
-  if (uri == null || !RegExp(r'^https?://', caseSensitive: false).hasMatch(url) || uri.host.isEmpty) {
+  final app = data['mode'] == 'app' ? data['app'] as Map? : null;
+  if (data['mode'] == 'app' && app == null) throw const FormatException('Choose an app first');
+  final url = app == null ? '${data['url'] ?? ''}'.trim() : 'app://${app['package']}', uri = Uri.tryParse(url);
+  if (app == null && (uri == null || !RegExp(r'^https?://', caseSensitive: false).hasMatch(url) || uri.host.isEmpty)) {
     throw const FormatException('The address must start with http:// or https://');
   }
   final condition = (data['condition'] as Map?)?.cast<String, dynamic>() ?? {'type': 'any'};
@@ -158,16 +165,29 @@ Json cleanFields(Json data) {
   }
   final name = '${data['name'] ?? ''}'.trim();
   return {
-    'name': name.isEmpty ? uri.host : name,
+    'name': name.isNotEmpty ? name : (app == null ? uri!.host : app['name']),
     'url': url,
-    'mode': data['mode'] == 'raw' ? 'raw' : 'page',
+    'mode': app != null
+        ? 'app'
+        : data['mode'] == 'raw'
+        ? 'raw'
+        : 'page',
+    if (app != null) ...{'app': app, 'steps': data['steps'] ?? <Json>[]},
     'include': data['include'] ?? <String>[],
     'exclude': data['exclude'] ?? <String>[],
-    'interval': max(30, (data['interval'] as num?)?.toInt() ?? 600),
+    'interval': max(app == null ? 30 : 300, (data['interval'] as num?)?.toInt() ?? 600),
     'delay': min(60, max(0, (data['delay'] as num?)?.toInt() ?? 3)),
     'condition': condition,
     'webhook': data['webhook'] ?? '',
     'tag': '${data['tag'] ?? ''}'.trim(),
     'everyCheck': data['everyCheck'] == true,
   };
+}
+
+/// For app screens: keeps the lines that contain any of [only] (all when empty), without those that contain any of [skip].
+String pickLines(List<String> lines, List<String> only, List<String> skip) {
+  bool has(String line, List<String> words) => words.any((w) => line.toLowerCase().contains(w.toLowerCase()));
+  final all = clean(lines.join('\n')).split('\n').where((l) => (only.isEmpty || has(l, only)) && !has(l, skip));
+  if (all.isEmpty && only.isNotEmpty) return 'None of your lines are on the screen';
+  return all.join('\n');
 }

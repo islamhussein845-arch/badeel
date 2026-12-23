@@ -29,7 +29,7 @@ String statusLabel(Source s, Monitor m) => switch (status(s, m)) {
         : m.down
         ? 'Not working'
         : 'Retrying',
-  _ => 'Watching',
+  _ => m.waiting != null ? 'Waiting' : 'Watching',
 };
 
 /// How the owl feels about a monitor.
@@ -43,7 +43,7 @@ String moodOf(Source s, Monitor m) {
           ? 'angry'
           : !m.down
           ? 'thinking'
-          : m.error!.contains('Selector matched nothing')
+          : RegExp('Selector matched nothing|^Couldn.t find').hasMatch(m.error!)
           ? 'confused'
           : 'error',
     'new' => 'alert',

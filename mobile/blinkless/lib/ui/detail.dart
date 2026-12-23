@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:app_screens/app_screens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -92,13 +93,13 @@ class _DetailScreenState extends State<DetailScreen> {
                 children: [
                   Text(m.name, style: ink.title(29)),
                   InkWell(
-                    onTap: () => attempt(context, () => launchUrl(Uri.parse(m.url), mode: LaunchMode.externalApplication)),
+                    onTap: () => attempt(context, () => m.isApp ? openApp(m.package) : launchUrl(Uri.parse(m.url), mode: LaunchMode.externalApplication)),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Row(
                         children: [
                           Flexible(
-                            child: Text(m.url, maxLines: 1, overflow: TextOverflow.ellipsis, style: ink.body(ink.muted, 14)),
+                            child: Text(m.isApp ? m.appName : m.url, maxLines: 1, overflow: TextOverflow.ellipsis, style: ink.body(ink.muted, 14)),
                           ),
                           const SizedBox(width: 6),
                           Glyph('open', color: ink.muted, size: 16),
@@ -132,6 +133,11 @@ class _DetailScreenState extends State<DetailScreen> {
                       _stat('Checked', Text(ago(m.time('checkedAt'), now), style: ink.strong())),
                     ],
                   ),
+                  if (m.waiting != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: Text('${m.waiting}.', style: ink.body(ink.muted, 14)),
+                    ),
                   if (m.error != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 14),
@@ -192,9 +198,12 @@ class _DetailScreenState extends State<DetailScreen> {
   );
 
   String _problem(Monitor m) {
+    final fix = m.isApp && m.error!.startsWith("Couldn't find") ? ' If the app has changed, tap Edit, then Show it again.' : '';
     final last = m.time('goodAt') > 0 ? ' Last good check: ${when(m.time('goodAt'))}.' : '';
     if (m.blocked) return '${m.error}, or asked if you are human. Blinkless is checking less often and will keep trying.$last You can open the page in your browser to see it.';
-    return m.down ? "Blinkless can't check this page: ${m.error}.$last It will keep trying." : 'The last check failed: ${m.error}. Trying again shortly.';
+    return m.down
+        ? "Blinkless can't check this ${m.isApp ? 'app' : 'page'}: ${m.error}.$last It will keep trying.$fix"
+        : 'The last check failed: ${m.error}. ${m.isApp ? 'It will try again later.' : 'Trying again shortly.'}$fix';
   }
 
   List<Widget> _history(Tone ink) {
