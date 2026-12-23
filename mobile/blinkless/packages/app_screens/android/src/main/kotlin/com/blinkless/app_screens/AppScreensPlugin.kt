@@ -53,7 +53,7 @@ class AppScreensPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     "openAccessSettings" -> result.success(start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
                     "openAppInfo" -> result.success(start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))))
                     "open" -> result.success(start(launchIntent(call.argument<String>("package")!!)))
-                    "sizeHiddenPages" -> result.success(sizeHiddenPages())
+                    "sizeHiddenPages" -> { sizeHiddenPages(); result.success(null) }
                     "apps" -> result.success(withContext(Dispatchers.Default) { apps() })
                     "record" -> result.success(service().record(launchIntent(call.argument<String>("package")!!)))
                     "read" -> result.success(
