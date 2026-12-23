@@ -64,6 +64,9 @@
     <label class="switch"><span>Pause all monitors</span><input type="checkbox" id="paused"></label>
     <label class="switch"><span>Start with Windows</span><input type="checkbox" id="startup"></label>
     <label class="switch"><span>Keep PC awake while monitoring<small>The screen can still turn off. Uses more battery.</small></span><input type="checkbox" id="awake"></label>
+    <h3>Phone</h3>
+    <label class="switch"><span>Connect phone<small>Works on the same Wi-Fi as this PC</small></span><input type="checkbox" id="phone"></label>
+    <div id="pairing" hidden><canvas id="qr" role="img" aria-label="Pairing code"></canvas><div><p id="phoneState"></p><p class="muted">Scan this in Blinkless on your phone. Anyone with this code can control your monitors.</p><button id="unpair">New code</button></div></div>
     <h3>Look</h3>
     <div class="theme" role="radiogroup" aria-labelledby="themeName"><span id="themeName">Theme</span><div>
       <label><input type="radio" name="theme" value="system">System</label><label><input type="radio" name="theme" value="light">Light</label><label><input type="radio" name="theme" value="dark">Dark</label>

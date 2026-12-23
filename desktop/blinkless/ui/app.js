@@ -227,7 +227,7 @@ document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.clo
 $('#add').onclick = () => edit();
 $('#openSettings').onclick = () => $('#settings').showModal();
 $('#search').oninput = renderList;
-const TOGGLES = ['paused', 'popup', 'startup', 'awake'];
+const TOGGLES = ['paused', 'popup', 'startup', 'awake', 'phone'];
 $('#tone').onchange = async e => {
   const tone = e.target.value;
   await pw.call('settings', tone === 'off' ? { sound: false } : { sound: true, tone });
@@ -242,7 +242,23 @@ function renderSettings(s) {
   }
   $('#tone').value = s.settings.sound ? s.settings.tone || $('#tone').options[0].value : 'off';
   applyFonts(s);
+  renderPairing(s);
 }
+let paired = false;
+async function renderPairing(s, fresh) {
+  $('#pairing').hidden = !s.settings.phone;
+  $('#phoneState').textContent = s.phoneError || (s.phoneSeen ? 'Phone connected. Last seen: ' + ago(s.phoneSeen).toLowerCase() + '.' : 'No phone connected yet.');
+  $('#phoneState').className = s.phoneError ? 'error' : '';
+  if (paired === !!s.settings.phone && !fresh) return;
+  paired = !!s.settings.phone;
+  const rows = await pw.call('pairing');
+  if (!rows) return;
+  const c = $('#qr'), n = rows.length + 8, g = c.getContext('2d'); // 4 light modules on each side, always dark on white so phones can read it
+  c.width = c.height = n * 6;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+  rows.forEach((r, y) => [...r].forEach((v, x) => { if (v === '1') g.fillRect((x + 4) * 6, (y + 4) * 6, 6, 6); }));
+}
+$('#unpair').onclick = () => ask('Make a new code? Your phone will need to scan it again.', 'New code', async () => { await pw.call('unpair'); renderPairing(state, true); });
 for (const k of TOGGLES) $('#' + k).onchange = e => pw.call('settings', { [k]: e.target.checked });
 document.querySelectorAll('[name=theme]').forEach(r => { r.onchange = () => pw.call('settings', { theme: r.value }); });
 for (const k of ['test', 'checkAll', 'export', 'import']) $('#' + k).onclick = () => pw.call(k).catch(err => ask(err.message.replace(/^.*?Error: /, ''), 'OK', () => {}, 'error'));

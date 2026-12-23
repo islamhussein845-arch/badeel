@@ -4,6 +4,9 @@ const fs = require('fs');
 const path = require('path');
 const { clean, diff, matches, blocked, afterFail } = require('./core');
 
+const link = require('./link');
+const qrcode = require('qrcode-generator');
+
 const UI = path.join(__dirname, '..', 'ui');
 const MIN_SECONDS = 30, KEEP = 50;
 let db, dbFile, win, tray, toast, player, playerReady, quitting = false;
@@ -11,7 +14,7 @@ const AUMID = 'com.pagewatch.app'; // unchanged by the rename, so Windows keeps 
 const oldData = path.join(app.getPath('appData'), 'PageWatch');
 if (fs.existsSync(oldData)) app.setPath('userData', oldData); // the app was called PageWatch before 3.0; keep its monitors
 const busy = new Set(), queue = [], alerts = [], shown = new Set();
-let working = false, offline = false, wokeAt = 0, awakeId = null;
+let working = false, offline = false, wokeAt = 0, awakeId = null, rev = 0, phone = null, phoneSeen = 0, phoneError = '';
 
 const defaults = () => ({ settings: { theme: 'dark', sound: true, startup: true, paused: false, awake: false }, monitors: [] });
 function load() {
@@ -26,10 +29,14 @@ function save() {
   fs.writeFileSync(dbFile + '.tmp', JSON.stringify(db));
   fs.renameSync(dbFile + '.tmp', dbFile);
   stayAwake();
+  rev++;
   if (win && !win.isDestroyed()) win.webContents.send('state', state());
 }
 const personal = (() => { try { return fs.readdirSync(path.join(UI, 'personal')); } catch { return []; } })();
-const state = () => ({ ...db, checking: [...busy], personal, offline });
+const state = () => {
+  const { linkKey, ...settings } = db.settings; // the phone's key stays in this process
+  return { monitors: db.monitors, settings, checking: [...busy], personal, offline, phoneSeen, phoneError };
+};
 const find = id => db.monitors.find(m => m.id === id);
 const isHttp = u => /^https?:\/\//i.test(u || '');
 
@@ -178,7 +185,7 @@ function sendReports() {
   for (const list of [all.filter(r => !r.good), all.filter(r => r.good)]) {
     if (!list.length) continue;
     const { m, good } = list[0], names = list.map(r => r.m.name).join(', ');
-    if (list.length > 1) notify({ title: `${list.length} monitors ${good ? 'are working again' : 'stopped working'}`, body: names, mood: good ? 'success' : 'error' });
+    if (list.length > 1) notify({ title: `${list.length} monitors ${good ? 'are working again' : 'stopped working'}`, group: true, body: names, mood: good ? 'success' : 'error' });
     else if (good) notify({ id: m.id, title: m.name, body: good, url: m.url, mood: 'success' });
     else notify({ id: m.id, title: m.name, url: m.url, mood: m.blocked ? 'angry' : /Selector matched nothing/.test(m.error) ? 'confused' : 'error',
       body: `${m.blocked ? 'This site is blocking the checks.' : "Couldn't check this page."}${m.goodAt ? ' Last good check: ' + new Date(m.goodAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) + '.' : ''}` });
@@ -234,6 +241,9 @@ function windowsNotify(a, fallback) {
   n.show();
 }
 function notify(a) {
+  if (db.settings.phone && (a.id !== undefined || a.group)) {
+    db.log = [...(db.log || []), { n: db.seq = (db.seq || 0) + 1, at: Date.now(), id: a.id, title: a.title, body: a.body, url: a.url, mood: a.mood }].slice(-100);
+  }
   const extra = db.settings.popup;
   windowsNotify(a, () => { if (!extra) popup(a); });
   if (extra) popup(a);
@@ -269,6 +279,34 @@ function showToast() {
   toast.loadFile(path.join(UI, 'toast.html')).then(send);
 }
 function dismiss() { alerts.length = 0; if (toast && !toast.isDestroyed()) toast.hide(); }
+
+// ---------- phone ----------
+const forPhone = {
+  list({ rev: known } = {}) {
+    const now = `${db.seq || 0}.${rev}`;
+    if (known === now) return { same: true };
+    return { rev: now, now: Date.now(), offline, paused: !!db.settings.paused, checking: [...busy],
+      monitors: db.monitors.map(({ history, text, ...m }) => ({ ...m, changes: (history || []).length, captured: text != null })) };
+  },
+  monitor: id => find(id) || null,
+  alerts: ({ after } = {}) => ({ last: db.seq || 0, alerts: after == null ? [] : (db.log || []).filter(a => a.n > after) }),
+  hosts: () => link.hosts(),
+};
+for (const k of ['save', 'remove', 'pause', 'check', 'checkAll', 'seen', 'clearHistory', 'shot']) forPhone[k] = arg => actions[k](arg);
+function applyPhone() {
+  phone?.close(); phone = null; phoneError = '';
+  if (!db.settings.phone) return;
+  db.settings.linkKey ||= link.newKey();
+  phone = link.serve({
+    key: db.settings.linkKey,
+    handle(name, arg) {
+      if (!Object.hasOwn(forPhone, name)) throw new Error('Not allowed');
+      return forPhone[name](arg ?? undefined);
+    },
+    onSeen() { const quiet = Date.now() - phoneSeen > 60000; phoneSeen = Date.now(); if (quiet && win && !win.isDestroyed()) win.webContents.send('state', state()); },
+    onError(e) { phoneError = e.code === 'EADDRINUSE' ? 'Another program is using port ' + link.PORT + '.' : e.message; save(); },
+  });
+}
 
 // ---------- app ----------
 function icon() {
@@ -357,7 +395,20 @@ const actions = {
   clearHistory(id) { const m = find(id); if (m) { m.history = []; m.unread = 0; pruneShots(m); } save(); },
   diff: ({ a, b }) => diff(a, b),
   pick,
-  settings(s) { Object.assign(db.settings, s); applyTheme(); applyStartup(); save(); },
+  settings(s) {
+    const { linkKey, ...rest } = s;
+    Object.assign(db.settings, rest); applyTheme(); applyStartup();
+    if ('phone' in rest) applyPhone();
+    save();
+  },
+  pairing() { // the QR code as rows of 0 and 1
+    if (!db.settings.phone) return null;
+    const qr = qrcode(0, 'M');
+    qr.addData(link.pairingCode(db.settings.linkKey)); qr.make();
+    const n = qr.getModuleCount();
+    return Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) => +qr.isDark(y, x)).join(''));
+  },
+  unpair() { db.settings.linkKey = link.newKey(); phoneSeen = 0; applyPhone(); save(); },
   playSound,
   open(url) { if (isHttp(url)) shell.openExternal(url); },
   test() { notify({ title: 'Test alert', body: 'Alerts are working on this PC.', mood: 'wink' }); },
@@ -406,6 +457,7 @@ else {
     ]));
     tray.on('click', () => show());
     applyStartup();
+    applyPhone();
     stayAwake();
     powerMonitor.on('resume', () => { wokeAt = Date.now(); });
     if (!process.argv.includes('--hidden')) show();
